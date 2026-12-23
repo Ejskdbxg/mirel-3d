@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="../assets/avatar.jpg" type="image/jpeg" />
+  <title>Мирель — Личная 3D ИИ-ассистентка</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Inter", "JetBrains Mono", system-ui, sans-serif;
+      background: radial-gradient(circle at 50% 10%, #1b1b29 0%, #09090d 65%);
+      color: #e4e4e7;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 48px 20px 80px; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 64px;
+    }
+    .logo { font-size: 18px; font-weight: 700; color: #fafafa; letter-spacing: 0.4px; }
+    .tag {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 12px;
+      color: #a1a1aa;
+    }
+    .hero {
+      text-align: center;
+      margin-bottom: 64px;
+    }
+    h1 {
+      font-size: clamp(34px, 6vw, 56px);
+      font-weight: 800;
+      color: #fafafa;
+      letter-spacing: -0.02em;
+      margin-bottom: 18px;
+    }
+    .lead {
+      max-width: 620px;
+      margin: 0 auto 30px;
+      font-size: 17px;
+      color: #a1a1aa;
+    }
+    .cta-row { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+    .btn {
+      display: inline-block;
+      padding: 12px 24px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: #fafafa; color: #09090b; }
+    .btn-secondary {
+      background: rgba(255,255,255,0.06);
+      color: #fafafa;
+      border: 1px solid rgba(255,255,255,0.14);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-bottom: 56px;
+    }
+    .card {
+      background: rgba(20, 20, 29, 0.78);
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 16px;
+      padding: 22px;
+    }
+    .card h3 { color: #fafafa; font-size: 16px; margin-bottom: 8px; }
+    .card p { color: #a1a1aa; font-size: 14px; }
+    .install {
+      background: rgba(15, 15, 22, 0.85);
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 16px;
+      padding: 24px;
+    }
+    .install h2 { color: #fafafa; font-size: 20px; margin-bottom: 12px; }
+    pre {
+      background: #09090d;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      padding: 14px;
+      overflow-x: auto;
+      font-size: 13px;
+      color: #d4d4d8;
+      margin-top: 8px;
+    }
+    footer {
+      text-align: center;
+      margin-top: 64px;
+      color: #71717a;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo">✦ Мирель</div>
+      <div class="tag">Linux (Niri) · Windows · 3D VRM</div>
+    </header>
+
+    <section class="hero">
+      <h1>Твоя живая 3D ИИ-ассистентка</h1>
+      <p class="lead">
+        Гибридный мозг (локальная Ollama + облачный API), свой голос и слух,
+        живая VRM-модель с эмоциями, наушники под музыку, зрение экрана и управление ПК.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="../dist/mirel-assistant.tar.gz" download>Скачать Мирель (.tar.gz)</a>
+        <a class="btn btn-secondary" href="#install">Как установить</a>
+      </div>
+    </section>
+
+    <section id="features" class="grid">
+      <div class="card">
+        <h3>3D-персонаж и эмоции</h3>
+        <p>Дышит, моргает, следит за курсором, краснеет, злится, подмигивает, позирует для фото и надевает наушники под музыку.</p>
+      </div>
+      <div class="card">
+        <h3>Гибридный мозг</h3>
+        <p>Дома работает локально через Ollama на GPU, а в играх автоматически переключается на облачный API.</p>
+      </div>
+      <div class="card">
+        <h3>Слух и голос</h3>
+        <p>Непрерывный микрофон с определением пауз (faster-whisper) и быстрая локальная озвучка (Piper TTS).</p>
+      </div>
+      <div class="card">
+        <h3>Зрение и демка</h3>
+        <p>Видит экран, слышит системный звук и может комментировать твою игру или демку в режиме стрима.</p>
+      </div>
+      <div class="card">
+        <h3>Управление ПК</h3>
+        <p>Приложения, громкость, Spotify, скриншоты, таймеры, погода, Niri и безопасные shell-команды.</p>
+      </div>
+      <div class="card">
+        <h3>Помощник по коду</h3>
+        <p>Пишет скрипты и сохраняет файлы прямо в папку <code>~/MirelProjects/</code>.</p>
+      </div>
+    </section>
+
+    <section id="install" class="install">
+      <h2>Быстрый старт</h2>
+      <p style="color:#a1a1aa; font-size:14px;">Linux (Arch / CachyOS / Ubuntu):</p>
+      <pre>./install_linux.sh   # один раз поставит зависимости
+./start-mirel.sh     # запуск Мирель 3D</pre>
+      <p style="color:#a1a1aa; font-size:14px; margin-top:16px;">Windows:</p>
+      <pre>install_windows.bat   # один раз установить зависимости
+start-mirel.bat       # запуск Мирель 3D</pre>
+      <p style="color:#71717a; font-size:12.5px; margin-top:14px;">
+        Локальные мозги: установи <code>Ollama</code> и выполни <code>ollama pull qwen2.5:7b</code>.
+        Для облачного режима/зрения впиши свой OpenRouter ключ в <code>config.json</code>.
+      </p>
+    </section>
+
+    <footer>Сделано с любовью для Мирель · Open-source готово к публикации на GitHub</footer>
+  </div>
+</body>
+</html>

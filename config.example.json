@@ -1,0 +1,27 @@
+{
+  "mode": "auto",
+  "game_keywords": [
+    "steam_app_",
+    "gamescope",
+    "wine",
+    "proton",
+    "minecraft",
+    "cs2",
+    "dota2",
+    "fortnite",
+    "valorant",
+    "genshin",
+    "cyberpunk",
+    "eldenring",
+    "gta5"
+  ],
+  "api": {
+    "base_url": "https://openrouter.ai/api/v1/chat/completions",
+    "model": "google/gemma-4-26b-a4b-it:free",
+    "api_key": ""
+  },
+  "local": {
+    "url": "http://localhost:11434/api/chat",
+    "model": "qwen2.5:7b"
+  }
+}

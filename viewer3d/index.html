@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" href="../assets/avatar.jpg" type="image/jpeg" />
+  <title>Мирель 3D</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 30%, #1d1d2b 0%, #0c0c11 72%);
+      color: #e4e4e7;
+      font-family: "Iosevka Nerd Font", "JetBrains Mono", system-ui, sans-serif;
+    }
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    /* Soft ambient aura / music pulse behind Mirel */
+    #mood-aura {
+      position: fixed;
+      left: 50%;
+      top: 40%;
+      width: 340px;
+      height: 340px;
+      transform: translate(-50%, -50%) scale(1);
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(56,189,248,0.28) 0%, rgba(56,189,248,0.08) 45%, rgba(0,0,0,0) 72%);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 0;
+      transition: opacity 0.45s ease, background 0.45s ease;
+    }
+    #mood-aura.active { opacity: 1; }
+    @keyframes music-pulse {
+      0%   { transform: translate(-50%, -50%) scale(0.92); opacity: 0.72; }
+      50%  { transform: translate(-50%, -50%) scale(1.16); opacity: 1.0; }
+      100% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.72; }
+    }
+    #mood-aura.music-beat {
+      animation: music-pulse 1.15s ease-in-out infinite;
+    }
+
+    /* Soft ripple ring on monitor glass when Mirel touches the screen */
+    #touch-ripple {
+      position: fixed;
+      left: 36%;
+      top: 48%;
+      width: 110px;
+      height: 110px;
+      transform: translate(-50%, -50%) scale(0.4);
+      border-radius: 999px;
+      border: 2px solid rgba(165, 180, 252, 0.72);
+      box-shadow: 0 0 28px rgba(165, 180, 252, 0.45), inset 0 0 20px rgba(255, 255, 255, 0.18);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 6;
+      transition: opacity 0.4s ease;
+    }
+    @keyframes glass-touch {
+      0%   { transform: translate(-50%, -50%) scale(0.45); opacity: 0.85; }
+      70%  { transform: translate(-50%, -50%) scale(1.25); opacity: 0.25; }
+      100% { transform: translate(-50%, -50%) scale(1.45); opacity: 0.0; }
+    }
+    #touch-ripple.active {
+      opacity: 1;
+      animation: glass-touch 2.2s ease-out infinite;
+    }
+
+    /* Header */
+    #header {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 15, 22, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 12px;
+      padding: 7px 12px;
+      backdrop-filter: blur(10px);
+    }
+    #title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fafafa;
+      flex: 1;
+    }
+    .pill {
+      background: rgba(32, 32, 43, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 3px 8px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #d4d4d8;
+    }
+    #status-pill.listening { color: #f87171; border-color: rgba(248,113,113,0.4); }
+    #status-pill.thinking  { color: #fde68a; border-color: rgba(253,230,138,0.4); }
+    #status-pill.speaking  { color: #fafafa; border-color: rgba(255,255,255,0.35); }
+    #status-pill.blushing  { color: #f472b6; border-color: rgba(244,114,182,0.45); }
+    #status-pill.angry     { color: #ef4444; border-color: rgba(239,68,68,0.45); }
+    #status-pill.pose      { color: #fde047; border-color: rgba(253,224,71,0.50); }
+    #status-pill.wink      { color: #c4b5fd; border-color: rgba(196,181,253,0.45); }
+    #status-pill.wave      { color: #7dd3fc; border-color: rgba(125,211,252,0.45); }
+    #status-pill.happy     { color: #86efac; border-color: rgba(134,239,172,0.45); }
+    #status-pill.yawn      { color: #cbd5e1; border-color: rgba(203,213,225,0.40); }
+    #status-pill.reach     { color: #a5b4fc; border-color: rgba(165,180,252,0.45); }
+    #status-pill.music     { color: #38bdf8; border-color: rgba(56,189,248,0.45); }
+
+    #header-gear {
+      background: rgba(32, 32, 43, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 8px;
+      padding: 3px 7px;
+      font-size: 11px;
+      color: #d4d4d8;
+      cursor: pointer;
+    }
+    #header-gear:hover { color: #fafafa; border-color: rgba(255,255,255,0.28); }
+    #custom-panel {
+      position: fixed;
+      top: 56px;
+      right: 10px;
+      width: 220px;
+      z-index: 20;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      background: rgba(15, 15, 22, 0.90);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      backdrop-filter: blur(12px);
+      font-size: 11.5px;
+    }
+    #custom-panel.open { display: flex; }
+    .cp-label { color: #a1a1aa; font-weight: 600; font-size: 10.5px; margin-bottom: 4px; }
+    .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+    .swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      border: 2px solid rgba(255,255,255,0.18);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .swatch:hover { transform: scale(1.12); border-color: #fff; }
+    .theme-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+    .theme-btn {
+      background: rgba(32, 32, 44, 0.9);
+      color: #d4d4d8;
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-family: inherit;
+      font-size: 10.5px;
+      cursor: pointer;
+    }
+    .theme-btn:hover { color: #fff; border-color: rgba(255,255,255,0.3); }
+    .cp-range { width: 100%; accent-color: #fafafa; }
+
+    /* Emotion quick bar (hidden) */
+    #mood-bar { display: none; }
+
+    /* Chat overlay docked at bottom */
+    #bottom-panel {
+      position: fixed;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    #chat {
+      display: none;
+      max-height: 175px;
+      overflow-y: auto;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px;
+      background: rgba(12, 12, 18, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 12px;
+      backdrop-filter: blur(10px);
+    }
+    #chat.open { display: flex; }
+    #chat::-webkit-scrollbar { width: 4px; }
+    #chat::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.16); border-radius: 4px; }
+
+    .msg {
+      padding: 6px 9px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.38;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg.bot  { background: rgba(20, 20, 29, 0.90); border: 1px solid rgba(255,255,255,0.06); }
+    .msg.user { background: rgba(34, 34, 48, 0.90); border: 1px solid rgba(255,255,255,0.10); }
+    .msg-head { font-size: 10px; font-weight: 700; margin-bottom: 2px; color: #fafafa; }
+    .msg.user .msg-head { color: #a1a1aa; }
+    .msg-meta { font-weight: 500; color: #71717a; margin-left: 5px; }
+
+    #input-row {
+      display: flex;
+      gap: 5px;
+    }
+    #text-input {
+      flex: 1;
+      min-width: 0;
+      background: rgba(18, 18, 26, 0.92);
+      color: #fafafa;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-family: inherit;
+      font-size: 12.5px;
+      outline: none;
+    }
+    #text-input:focus { border-color: rgba(255, 255, 255, 0.35); }
+    .act-btn {
+      background: rgba(28, 28, 38, 0.92);
+      color: #fafafa;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      min-width: 38px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .act-btn:hover { background: rgba(45, 45, 60, 0.95); border-color: rgba(255,255,255,0.28); }
+    .act-btn.recording { background: #ef4444; border-color: #f87171; color: #fff; }
+    #send-btn { background: #fafafa; color: #09090b; border-color: #fafafa; }
+    #send-btn:hover { background: #d4d4d8; }
+
+    #footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 3px;
+      font-size: 10.5px;
+      color: #71717a;
+    }
+    #voice-toggle, #watch-toggle, #chat-toggle {
+      background: none;
+      border: none;
+      color: #a1a1aa;
+      font-family: inherit;
+      font-size: 10.5px;
+      cursor: pointer;
+      padding: 0;
+    }
+    #voice-toggle:hover, #watch-toggle:hover, #chat-toggle:hover { color: #fafafa; }
+    #watch-toggle.active { color: #38bdf8; }
+    #chat-toggle.active { color: #fafafa; }
+
+    #loading {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0c0c11;
+      color: #a1a1aa;
+      font-size: 13px;
+      transition: opacity 0.35s ease;
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.3.2/lib/three-vrm.module.min.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="loading">Загружаю 3D-Мирель…</div>
+  <div id="mood-aura"></div>
+  <div id="touch-ripple"></div>
+  <div id="canvas-wrap"></div>
+
+  <div id="header">
+    <div id="title">✦ Мирель</div>
+    <div class="pill" id="mode-pill">Local</div>
+    <div class="pill" id="status-pill">Готова</div>
+    <button id="header-gear" title="Кастомизация">⚙</button>
+  </div>
+
+  <div id="custom-panel">
+    <div>
+      <div class="cp-label">Фон комнаты</div>
+      <div class="theme-btns">
+        <button class="theme-btn" data-bg="obsidian">Obsidian</button>
+        <button class="theme-btn" data-bg="midnight">Midnight</button>
+        <button class="theme-btn" data-bg="sakura">Sakura</button>
+        <button class="theme-btn" data-bg="void">Void</button>
+      </div>
+    </div>
+    <div>
+      <div class="cp-label">Цвет звёздочки / акцента</div>
+      <div class="swatches">
+        <div class="swatch" data-accent="#ffffff" style="background:#ffffff"></div>
+        <div class="swatch" data-accent="#38bdf8" style="background:#38bdf8"></div>
+        <div class="swatch" data-accent="#f472b6" style="background:#f472b6"></div>
+        <div class="swatch" data-accent="#c084fc" style="background:#c084fc"></div>
+        <div class="swatch" data-accent="#fde047" style="background:#fde047"></div>
+        <div class="swatch" data-accent="#34d399" style="background:#34d399"></div>
+      </div>
+    </div>
+    <div>
+      <div class="cp-label">Яркость света</div>
+      <input id="light-slider" class="cp-range" type="range" min="0.6" max="2.0" step="0.05" value="1.45" />
+    </div>
+    <div>
+      <button id="wake-toggle" class="theme-btn" style="width:100%; text-align:center;">🗣 Отклик «Мирель»: ВЫКЛ</button>
+    </div>
+  </div>
+
+  <div id="bottom-panel">
+    <div id="chat"></div>
+    <div id="input-row">
+      <input id="text-input" type="text" placeholder="Напиши Мирель…" autocomplete="off" />
+      <button id="eye-btn" class="act-btn" title="Посмотреть экран и послушать звук (6 сек)">👁</button>
+      <button id="mic-btn" class="act-btn" title="Говорить в микрофон">🎙</button>
+      <button id="send-btn" class="act-btn" title="Отправить">→</button>
+    </div>
+    <div id="footer">
+      <button id="voice-toggle">🔊 Голос: ВКЛ</button>
+      <button id="chat-toggle">💬 Чат</button>
+      <button id="watch-toggle">📡 Демка: ВЫКЛ</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
+
+    const stateLabels = {
+      idle: "Готова",
+      speaking: "Говорю…",
+      listening: "Слушаю…",
+      thinking: "Думаю…",
+      blushing: "Смущаюсь",
+      angry: "Злюсь!",
+      pose: "Позирую!",
+      wink: "Подмигиваю",
+      wave: "Машу рукой!",
+      happy: "Ура!",
+      yawn: "Зеваю…",
+      reach: "Тянусь к тебе…",
+      music: "Слушаю музыку",
+    };
+
+    let currentState = "idle";
+    let heldMood = null;
+    let musicPlaying = false;
+    let manualOverrideUntil = 0;
+    let moodHoldUntil = 0;
+    let currentVrm = null;
+    let blushGroup = null;
+    let blushMaterials = [];
+    let starMat = null;
+    let starMesh = null;
+    let headphonesGroup = null;
+    let hpRingMats = [];
+    let hpMusicLerp = 0;
+    let blinkTimer = 2.5;
+    let blinkPhase = 0;
+    let blushOpacity = 0;
+    const mouse = { x: 0, y: 0 };
+
+    // Natural speech lip-sync state
+    const lip = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
+    let lipTarget = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
+    let lipTimer = 0;
+    let lipPause = false;
+
+    // Smooth bone pose state (for fluid arm & torso animations)
+    const pose = {
+      lArmX: -0.05, lArmY: 0.0, lArmZ: -1.24,
+      rArmX: -0.05, rArmY: 0.0, rArmZ: 1.24,
+      lForeY: -0.18, lForeZ: -0.05,
+      rForeY: 0.18,  rForeZ: 0.05,
+      rForeX: 0.0,
+      rHandX: 0.0,   rHandY: 0.0,
+      lHandZ: 0.0,   rHandZ: 0.0,
+      spineX: 0.0,   spineZ: 0.0,
+      modelZ: 0.0,
+    };
+
+    let recording = false;
+    let voiceEnabled = true;
+    let watchEnabled = false;
+
+    const wrap = document.getElementById("canvas-wrap");
+    const loadingEl = document.getElementById("loading");
+    const titleEl = document.getElementById("title");
+    const modePill = document.getElementById("mode-pill");
+    const statusPill = document.getElementById("status-pill");
+    const chatEl = document.getElementById("chat");
+    const inputEl = document.getElementById("text-input");
+    const micBtn = document.getElementById("mic-btn");
+    const eyeBtn = document.getElementById("eye-btn");
+    const sendBtn = document.getElementById("send-btn");
+    const voiceToggle = document.getElementById("voice-toggle");
+    const chatToggle = document.getElementById("chat-toggle");
+    const watchToggle = document.getElementById("watch-toggle");
+    const gearBtn = document.getElementById("header-gear");
+    const customPanel = document.getElementById("custom-panel");
+    const lightSlider = document.getElementById("light-slider");
+    const wakeToggle = document.getElementById("wake-toggle");
+    const moodAura = document.getElementById("mood-aura");
+    const touchRipple = document.getElementById("touch-ripple");
+    let wakeEnabled = false;
+
+    let customAccentHex = 0xffffff;
+    const bgThemes = {
+      obsidian: "radial-gradient(circle at 50% 30%, #1d1d2b 0%, #0c0c11 72%)",
+      midnight: "radial-gradient(circle at 50% 30%, #14223d 0%, #060911 75%)",
+      sakura: "radial-gradient(circle at 50% 30%, #341b2c 0%, #0f090e 75%)",
+      void: "#050507",
+    };
+
+    function applySavedCustomization() {
+      try {
+        const bg = localStorage.getItem("mirel_bg") || "obsidian";
+        if (bgThemes[bg]) document.body.style.background = bgThemes[bg];
+        const acc = localStorage.getItem("mirel_accent");
+        if (acc) customAccentHex = parseInt(acc.replace("#", ""), 16);
+        const lum = parseFloat(localStorage.getItem("mirel_light") || "1.45");
+        if (!Number.isNaN(lum)) {
+          lightSlider.value = String(lum);
+          keyLight.intensity = lum;
+        }
+      } catch {}
+    }
+
+    gearBtn.addEventListener("click", () => customPanel.classList.toggle("open"));
+    document.querySelectorAll(".theme-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const bg = btn.dataset.bg;
+        if (bgThemes[bg]) {
+          document.body.style.background = bgThemes[bg];
+          try { localStorage.setItem("mirel_bg", bg); } catch {}
+        }
+      });
+    });
+    document.querySelectorAll(".swatch").forEach((sw) => {
+      sw.addEventListener("click", () => {
+        const acc = sw.dataset.accent;
+        customAccentHex = parseInt(acc.replace("#", ""), 16);
+        try { localStorage.setItem("mirel_accent", acc); } catch {}
+      });
+    });
+    wakeToggle.addEventListener("click", () => {
+      wakeEnabled = !wakeEnabled;
+      wakeToggle.textContent = wakeEnabled ? "🗣 Отклик «Мирель»: ВКЛ" : "🗣 Отклик «Мирель»: ВЫКЛ";
+      wakeToggle.style.color = wakeEnabled ? "#38bdf8" : "#d4d4d8";
+      postJSON("/wake_toggle", { enabled: wakeEnabled });
+    });
+
+    lightSlider.addEventListener("input", () => {
+      const val = parseFloat(lightSlider.value);
+      keyLight.intensity = val;
+      try { localStorage.setItem("mirel_light", String(val)); } catch {}
+    });
+
+    // ─── Three.js setup ───
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    wrap.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(28, window.innerWidth / window.innerHeight, 0.1, 20.0);
+    camera.position.set(0.0, 1.38, 1.45);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0.0, 1.18, 0.0);
+    controls.enableDamping = true;
+    controls.enablePan = false;
+    controls.minDistance = 0.65;
+    controls.maxDistance = 3.2;
+    controls.update();
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
+    keyLight.position.set(1.0, 1.8, 2.0);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.65);
+    rimLight.position.set(-1.5, 1.6, -1.2);
+    scene.add(rimLight);
+
+    const ambient = new THREE.AmbientLight(0xffffff, 0.72);
+    scene.add(ambient);
+    applySavedCustomization();
+
+    function createBlushTexture() {
+      const c = document.createElement("canvas");
+      c.width = 128;
+      c.height = 64;
+      const ctx = c.getContext("2d");
+      const grad = ctx.createRadialGradient(64, 32, 4, 64, 32, 54);
+      grad.addColorStop(0, "rgba(255, 105, 155, 0.92)");
+      grad.addColorStop(0.5, "rgba(255, 130, 175, 0.45)");
+      grad.addColorStop(1, "rgba(255, 130, 175, 0.0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 128, 64);
+
+      // Subtle cute anime blush lines
+      ctx.strokeStyle = "rgba(255, 80, 135, 0.42)";
+      ctx.lineWidth = 3;
+      for (const x of [44, 64, 84]) {
+        ctx.beginPath();
+        ctx.moveTo(x - 4, 42);
+        ctx.lineTo(x + 4, 22);
+        ctx.stroke();
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createStarShape(outerR, innerR) {
+      const shape = new THREE.Shape();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? outerR : innerR;
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        const x = Math.cos(a) * r;
+        const y = Math.sin(a) * r;
+        if (i === 0) shape.moveTo(x, y);
+        else shape.lineTo(x, y);
+      }
+      shape.closePath();
+      return shape;
+    }
+
+    function attachSignatureAccessories(vrm) {
+      const head = vrm.humanoid?.getNormalizedBoneNode("head");
+      if (!head) return;
+
+      // 1) Glowing 5-point star hairpin on the left side of her bangs
+      const starGeo = new THREE.ExtrudeGeometry(createStarShape(0.022, 0.010), {
+        depth: 0.005,
+        bevelEnabled: true,
+        bevelThickness: 0.002,
+        bevelSize: 0.0015,
+        bevelSegments: 2,
+      });
+      starGeo.center();
+      starMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: 0xffffff,
+        emissiveIntensity: 0.55,
+        roughness: 0.25,
+        metalness: 0.1,
+      });
+      starMesh = new THREE.Mesh(starGeo, starMat);
+      starMesh.position.set(0.072, 0.145, 0.099);
+      starMesh.rotation.set(-0.18, 0.45, -0.35);
+      head.add(starMesh);
+
+      // Hairpin bar
+      const pinGeo = new THREE.BoxGeometry(0.048, 0.004, 0.004);
+      const pinMat = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.6, roughness: 0.3 });
+      const pin = new THREE.Mesh(pinGeo, pinMat);
+      pin.position.set(-0.008, 0, -0.002);
+      starMesh.add(pin);
+
+      // 2) Sleek dark Obsidian headphones (rest around neck -> slide up onto ears on music!)
+      headphonesGroup = new THREE.Group();
+      hpRingMats = [];
+
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: 0x18181f,
+        roughness: 0.45,
+        metalness: 0.35,
+      });
+
+      const bandGeo = new THREE.TorusGeometry(0.108, 0.010, 12, 32, Math.PI);
+      const band = new THREE.Mesh(bandGeo, bodyMat);
+      band.position.set(0, 0.088, 0.0);
+      headphonesGroup.add(band);
+
+      const cupGeo = new THREE.CylinderGeometry(0.036, 0.036, 0.022, 24);
+      const ringGeo = new THREE.TorusGeometry(0.026, 0.0032, 8, 28);
+
+      for (const side of [-1, 1]) {
+        const cup = new THREE.Mesh(cupGeo, bodyMat);
+        cup.rotation.z = Math.PI / 2;
+        cup.position.set(side * 0.112, 0.072, 0.0);
+        headphonesGroup.add(cup);
+
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0x3f3f46 });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.y = Math.PI / 2;
+        ring.position.set(side * 0.124, 0.072, 0.0);
+        headphonesGroup.add(ring);
+        hpRingMats.push(ringMat);
+      }
+
+      // Start resting snugly around her neck
+      headphonesGroup.position.set(0, -0.088, 0.072);
+      headphonesGroup.rotation.x = -0.82;
+      headphonesGroup.scale.setScalar(0.68);
+      head.add(headphonesGroup);
+    }
+
+    function attachBlushDecals(vrm) {
+      const head = vrm.humanoid?.getNormalizedBoneNode("head");
+      if (!head) return;
+      const tex = createBlushTexture();
+      const geo = new THREE.PlaneGeometry(0.068, 0.036);
+      blushGroup = new THREE.Group();
+      blushMaterials = [];
+
+      for (const side of [-1, 1]) {
+        const mat = new THREE.MeshBasicMaterial({
+          map: tex,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          depthTest: false,
+          side: THREE.DoubleSide,
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.renderOrder = 999;
+        // Placed cleanly on cheeks well BELOW her eyes
+        mesh.position.set(side * 0.048, 0.018, 0.095);
+        mesh.rotation.y = side * -0.22;
+        blushGroup.add(mesh);
+        blushMaterials.push(mat);
+      }
+      head.add(blushGroup);
+    }
+
+    // ─── Load VRM (without destructive vertex/skeleton merging so eyes render cleanly) ───
+    const loader = new GLTFLoader();
+    loader.register((parser) => new VRMLoaderPlugin(parser));
+
+    loader.load(
+      "../assets/mirel.vrm",
+      (gltf) => {
+        const vrm = gltf.userData.vrm;
+        vrm.scene.traverse((obj) => {
+          obj.frustumCulled = false;
+        });
+
+        VRMUtils.rotateVRM0(vrm);
+        scene.add(vrm.scene);
+        currentVrm = vrm;
+
+        // Relax arms down naturally
+        const hum = vrm.humanoid;
+        if (hum) {
+          const lArm = hum.getNormalizedBoneNode("leftUpperArm");
+          const rArm = hum.getNormalizedBoneNode("rightUpperArm");
+          const lFore = hum.getNormalizedBoneNode("leftLowerArm");
+          const rFore = hum.getNormalizedBoneNode("rightLowerArm");
+          if (lArm) lArm.rotation.z = -1.22;
+          if (rArm) rArm.rotation.z = 1.22;
+          if (lFore) lFore.rotation.z = -0.06;
+          if (rFore) rFore.rotation.z = 0.06;
+        }
+
+        attachBlushDecals(vrm);
+        attachSignatureAccessories(vrm);
+
+        // Frame upper body above bottom chat overlay
+        const head = vrm.humanoid?.getNormalizedBoneNode("head");
+        if (head) {
+          const p = new THREE.Vector3();
+          head.getWorldPosition(p);
+          controls.target.set(0, p.y - 0.24, 0);
+          camera.position.set(0, p.y - 0.04, 1.48);
+          controls.update();
+        }
+
+        loadingEl.style.opacity = "0";
+        setTimeout(() => loadingEl.remove(), 350);
+      },
+      undefined,
+      (err) => {
+        console.error(err);
+        loadingEl.textContent = "Ошибка загрузки mirel.vrm: " + (err?.message || err);
+      }
+    );
+
+    function setExpression(vrm, names, value) {
+      const em = vrm.expressionManager;
+      if (!em) return;
+      for (const n of names) {
+        try {
+          if (em.getExpression(n)) {
+            em.setValue(n, value);
+          }
+        } catch {}
+      }
+    }
+
+    function resetExpressions(vrm) {
+      const em = vrm.expressionManager;
+      if (!em) return;
+      for (const name of [
+        "happy", "joy", "angry", "sad", "sorrow", "surprised", "relaxed",
+        "fun", "aa", "ih", "ou", "ee", "oh", "blink", "blinkLeft", "blinkRight",
+      ]) {
+        try { em.setValue(name, 0); } catch {}
+      }
+    }
+
+    function applyStateUI(state, customLabel) {
+      currentState = state;
+      statusPill.textContent = customLabel || stateLabels[state] || state;
+      statusPill.className = "pill";
+      if (state !== "idle") statusPill.classList.add(state);
+
+      document.querySelectorAll("#mood-bar button").forEach((b) => {
+        b.classList.toggle("active", b.dataset.state === state);
+      });
+
+      // Tint rim light gently per mood
+      // Tint rim light + ambient aura gently per mood
+      const auraColors = {
+        blushing: "rgba(244,114,182,0.34)",
+        angry: "rgba(239,68,68,0.34)",
+        pose: "rgba(253,224,71,0.30)",
+        wink: "rgba(196,181,253,0.28)",
+        wave: "rgba(125,211,252,0.28)",
+        happy: "rgba(134,239,172,0.32)",
+        reach: "rgba(165,180,252,0.32)",
+        music: "rgba(56,189,248,0.34)",
+        thinking: "rgba(253,230,138,0.22)",
+        listening: "rgba(248,113,113,0.22)",
+      };
+      if (moodAura) {
+        if (auraColors[state]) {
+          moodAura.style.background = `radial-gradient(circle, ${auraColors[state]} 0%, rgba(0,0,0,0) 70%)`;
+          moodAura.classList.add("active");
+        } else {
+          moodAura.classList.remove("active");
+        }
+        moodAura.classList.toggle("music-beat", state === "music" || musicPlaying);
+      }
+
+      if (state === "blushing") rimLight.color.setHex(0xf472b6);
+      else if (state === "angry") rimLight.color.setHex(0xef4444);
+      else if (state === "pose") rimLight.color.setHex(0xfde047);
+      else if (state === "music") rimLight.color.setHex(0x38bdf8);
+      else if (state === "thinking") rimLight.color.setHex(0xfde68a);
+      else if (state === "listening") rimLight.color.setHex(0xf87171);
+      else rimLight.color.setHex(0x93c5fd);
+    }
+
+    // Manual button click holds emotion for 6 seconds so backend polling doesn't overwrite it!
+    document.querySelectorAll("#mood-bar button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        manualOverrideUntil = Date.now() + 6000;
+        applyStateUI(btn.dataset.state);
+      });
+    });
+
+    // ─── Chat & Worker Bridge ───
+    function appendMsg(sender, text, meta) {
+      const isUser = sender === "Ты";
+      const card = document.createElement("div");
+      card.className = "msg " + (isUser ? "user" : "bot");
+
+      const head = document.createElement("div");
+      head.className = "msg-head";
+      head.textContent = sender;
+      if (meta) {
+        const m = document.createElement("span");
+        m.className = "msg-meta";
+        m.textContent = `(${meta})`;
+        head.appendChild(m);
+      }
+      card.appendChild(head);
+
+      const body = document.createElement("div");
+      body.textContent = text;
+      card.appendChild(body);
+
+      chatEl.appendChild(card);
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    async function postJSON(url, body = {}) {
+      try {
+        await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      } catch {}
+    }
+
+    function sendText() {
+      const text = inputEl.value.trim();
+      if (!text) return;
+      inputEl.value = "";
+      manualOverrideUntil = 0;
+      appendMsg("Ты", text);
+      postJSON("/send", { text });
+    }
+
+    sendBtn.addEventListener("click", sendText);
+    inputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") sendText();
+    });
+
+    eyeBtn.addEventListener("click", () => {
+      manualOverrideUntil = 0;
+      appendMsg("Ты", "Посмотри экран и послушай звук (6 сек)", "экран + звук");
+      postJSON("/screen", { with_audio: true });
+    });
+
+    micBtn.addEventListener("click", () => {
+      manualOverrideUntil = 0;
+      if (!recording) {
+        recording = true;
+        micBtn.textContent = "■";
+        micBtn.classList.add("recording");
+        postJSON("/mic_start");
+      } else {
+        recording = false;
+        micBtn.textContent = "🎙";
+        micBtn.classList.remove("recording");
+        postJSON("/mic_stop");
+      }
+    });
+
+    voiceToggle.addEventListener("click", () => {
+      voiceEnabled = !voiceEnabled;
+      voiceToggle.textContent = voiceEnabled ? "🔊 Голос: ВКЛ" : "🔇 Голос: ВЫКЛ";
+      postJSON("/voice_toggle", { enabled: voiceEnabled });
+    });
+
+    chatToggle.addEventListener("click", () => {
+      const open = chatEl.classList.toggle("open");
+      chatToggle.classList.toggle("active", open);
+    });
+
+    watchToggle.addEventListener("click", () => {
+      watchEnabled = !watchEnabled;
+      watchToggle.textContent = watchEnabled ? "📡 Демка: ВКЛ" : "📡 Демка: ВЫКЛ";
+      watchToggle.classList.toggle("active", watchEnabled);
+      postJSON("/watch_toggle", { enabled: watchEnabled });
+    });
+
+    // Poll backend events from mirel_3d.py
+    setInterval(async () => {
+      try {
+        const res = await fetch("/events", { cache: "no-store" });
+        if (!res.ok) return;
+        const events = await res.json();
+        for (const ev of events) {
+          if (ev.event === "ready") {
+            const name = ev.name || "Мирель";
+            titleEl.textContent = `✦ ${name}`;
+            document.title = `${name} 3D`;
+          } else if (ev.event === "mode") {
+            modePill.textContent = ev.label || "Local";
+          } else if (ev.event === "msg") {
+            appendMsg(ev.sender || "Мирель", ev.text || "", ev.meta);
+          } else if (ev.event === "music") {
+            musicPlaying = Boolean(ev.playing);
+            if (Date.now() > manualOverrideUntil && Date.now() > moodHoldUntil && currentState !== "speaking" && currentState !== "listening" && currentState !== "thinking") {
+              applyStateUI(musicPlaying ? "music" : "idle");
+            }
+          } else if (ev.event === "mood") {
+            if (["blushing", "angry", "pose", "wink", "wave", "happy", "yawn", "reach"].includes(ev.mood)) {
+              heldMood = ev.mood;
+              const dur = ev.mood === "pose" ? 10000 : (ev.mood === "wink" ? 2600 : (ev.mood === "reach" ? 5500 : (ev.mood === "wave" || ev.mood === "happy" || ev.mood === "yawn" ? 3800 : 8000)));
+              moodHoldUntil = Date.now() + dur;
+              manualOverrideUntil = 0;
+              applyStateUI(ev.mood);
+            }
+          } else if (ev.event === "status") {
+            if (Date.now() > manualOverrideUntil) {
+              const kind = ev.kind || "idle";
+              if (kind === "idle" && Date.now() < moodHoldUntil && heldMood) {
+                applyStateUI(heldMood);
+                continue;
+              }
+              if (kind === "idle" && musicPlaying) applyStateUI("music");
+              else if (kind === "speaking" && Date.now() < moodHoldUntil) {
+                currentState = "speaking";
+                statusPill.textContent = ev.text || stateLabels.speaking;
+              } else {
+                applyStateUI(kind, ev.text);
+              }
+            }
+          } else if (ev.event === "mic") {
+            recording = Boolean(ev.active);
+            micBtn.textContent = recording ? "■" : "🎙";
+            micBtn.classList.toggle("recording", recording);
+          } else if (ev.event === "wake") {
+            wakeEnabled = Boolean(ev.enabled);
+            wakeToggle.textContent = wakeEnabled ? "🗣 Отклик «Мирель»: ВКЛ" : "🗣 Отклик «Мирель»: ВЫКЛ";
+            wakeToggle.style.color = wakeEnabled ? "#38bdf8" : "#d4d4d8";
+          } else if (ev.event === "watch") {
+            watchEnabled = Boolean(ev.enabled);
+            watchToggle.textContent = watchEnabled ? "📡 Демка: ВКЛ" : "📡 Демка: ВЫКЛ";
+            watchToggle.classList.toggle("active", watchEnabled);
+          } else if (ev.event === "quit") {
+            window.close();
+          }
+        }
+      } catch {}
+    }, 180);
+
+    window.addEventListener("mousemove", (e) => {
+      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = (e.clientY / window.innerHeight) * 2 - 1;
+    });
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ─── Animation loop ───
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      // Auto-reset expired manual override or held emotion back to idle/music
+      if (manualOverrideUntil > 0 && Date.now() >= manualOverrideUntil) {
+        manualOverrideUntil = 0;
+        applyStateUI(musicPlaying ? "music" : "idle");
+      }
+      if (moodHoldUntil > 0 && Date.now() >= moodHoldUntil) {
+        moodHoldUntil = 0;
+        heldMood = null;
+        if (currentState !== "speaking" && currentState !== "listening" && currentState !== "thinking") {
+          applyStateUI(musicPlaying ? "music" : "idle");
+        }
+      }
+
+      if (currentVrm) {
+        const hum = currentVrm.humanoid;
+        const head = hum?.getNormalizedBoneNode("head");
+        const spine = hum?.getNormalizedBoneNode("spine");
+        const chest =
+          hum?.getNormalizedBoneNode("upperChest") ||
+          hum?.getNormalizedBoneNode("chest") ||
+          spine;
+        const lArm = hum?.getNormalizedBoneNode("leftUpperArm");
+        const rArm = hum?.getNormalizedBoneNode("rightUpperArm");
+        const lFore = hum?.getNormalizedBoneNode("leftLowerArm");
+        const rFore = hum?.getNormalizedBoneNode("rightLowerArm");
+        const lHand = hum?.getNormalizedBoneNode("leftHand");
+        const rHand = hum?.getNormalizedBoneNode("rightHand");
+
+        // Smooth blushing check (also stays active while replying to a compliment!)
+        const isBlushingNow =
+          currentState === "blushing" ||
+          (Date.now() < moodHoldUntil && statusPill.classList.contains("blushing"));
+        const isAngryNow =
+          currentState === "angry" ||
+          (Date.now() < moodHoldUntil && statusPill.classList.contains("angry"));
+        const isPoseNow =
+          currentState === "pose" ||
+          (Date.now() < moodHoldUntil && statusPill.classList.contains("pose"));
+        const isWinkNow =
+          currentState === "wink" ||
+          (Date.now() < moodHoldUntil && statusPill.classList.contains("wink"));
+        const isWaveNow =
+          currentState === "wave" ||
+          (Date.now() < moodHoldUntil && statusPill.classList.contains("wave"));
+        const isHappyNow =
+          currentState === "happy" ||
+          (Date.now() < moodHoldUntil && statusPill.classList.contains("happy"));
+        const isYawnNow =
+          currentState === "yawn" ||
+          (Date.now() < moodHoldUntil && statusPill.classList.contains("yawn"));
+        const isReachNow =
+          currentState === "reach" ||
+          (Date.now() < moodHoldUntil && statusPill.classList.contains("reach"));
+
+        // Determine target arm & torso pose for current state
+        const target = {
+          lArmX: -0.04 + Math.sin(t * 1.1) * 0.025,
+          lArmY: 0.0,
+          lArmZ: -1.24 - Math.sin(t * 1.8) * 0.025,
+          rArmX: -0.04 - Math.sin(t * 1.1) * 0.025,
+          rArmY: 0.0,
+          rArmZ: 1.24 + Math.sin(t * 1.8) * 0.025,
+          lForeY: -0.20 - Math.sin(t * 1.3) * 0.04,
+          lForeZ: -0.04,
+          rForeY: 0.20 + Math.sin(t * 1.3) * 0.04,
+          rForeZ: 0.04,
+          rForeX: 0.0,
+          rHandX: 0.0,
+          rHandY: 0.0,
+          lHandZ: 0.0,
+          rHandZ: 0.0,
+          spineX: Math.sin(t * 1.8) * 0.015,
+          spineZ: Math.sin(t * 0.85) * 0.018,
+          modelZ: 0.0,
+        };
+
+        if (isBlushingNow) {
+          // Shyly bring both hands INWARD up to cover cheeks/face
+          const wiggle = Math.sin(t * 4.2) * 0.025;
+          target.lArmX = -1.05 + wiggle;
+          target.lArmY = -0.58;
+          target.lArmZ = -1.02;
+          target.lForeY = -1.62;
+          target.lForeZ = -0.10;
+          target.lHandZ = -0.15;
+
+          target.rArmX = -1.05 - wiggle;
+          target.rArmY = 0.58;
+          target.rArmZ = 1.02;
+          target.rForeY = 1.62;
+          target.rForeZ = 0.10;
+          target.rHandZ = 0.15;
+
+          target.spineX = 0.04;
+          target.spineZ = Math.sin(t * 2.4) * 0.022;
+        } else if (isAngryNow) {
+          // Tsundere crossed arms across chest
+          target.lArmX = -0.52;
+          target.lArmY = -0.65;
+          target.lArmZ = -1.08;
+          target.lForeY = -1.55;
+          target.lForeZ = 0.05;
+
+          target.rArmX = -0.56;
+          target.rArmY = 0.65;
+          target.rArmZ = 1.08;
+          target.rForeY = 1.55;
+          target.rForeZ = -0.05;
+
+          target.spineX = 0.03;
+          target.spineZ = Math.sin(t * 5.0) * 0.01;
+        } else if (isPoseNow) {
+          // Cute camera / idol photo pose: right hand up peace sign near face, left hand on hip
+          target.rArmX = -0.92;
+          target.rArmY = 0.22;
+          target.rArmZ = 0.96;
+          target.rForeY = 1.65;
+          target.rForeZ = 0.14;
+          target.rHandZ = -0.10;
+
+          target.lArmX = 0.08;
+          target.lArmY = -0.18;
+          target.lArmZ = -0.92;
+          target.lForeY = -1.38;
+          target.lForeZ = -0.12;
+          target.lHandZ = 0.15;
+
+          target.spineX = -0.02;
+          target.spineZ = -0.045;
+        } else if (isWaveNow) {
+          // Friendly wave built from the proven pose angles (hand clearly UP beside her head)
+          const wv = Math.sin(t * 8.5);
+          target.rArmX = -1.05;
+          target.rArmY = 0.08;
+          target.rArmZ = 0.62;
+          target.rForeY = 1.45;
+          target.rForeZ = 0.08 + wv * 0.26;
+          target.rHandZ = wv * 0.28;
+          target.spineZ = -0.03;
+        } else if (isHappyNow) {
+          // Joyful bounce with both arms up slightly
+          const hop = Math.abs(Math.sin(t * 7.0));
+          target.lArmX = -0.45 - hop * 0.18;
+          target.lArmZ = -0.82;
+          target.lForeY = -0.95;
+          target.rArmX = -0.45 - hop * 0.18;
+          target.rArmZ = 0.82;
+          target.rForeY = 0.95;
+          target.spineX = -0.05 * hop;
+          target.spineZ = Math.sin(t * 3.5) * 0.04;
+        } else if (isReachNow) {
+          // Step closer (without clipping top of hair) & touch screen gently near center
+          const press = Math.sin(t * 2.0) * 0.5 + 0.5;
+          target.modelZ = 0.22 + press * 0.03;
+          target.rArmX = -1.42;
+          target.rArmY = 0.28;
+          target.rArmZ = 1.18;
+          target.rForeX = -1.35;
+          target.rForeY = 0.18;
+          target.rForeZ = 0.04;
+          target.rHandZ = 1.05;
+
+          target.lArmX = 0.10;
+          target.lArmY = 0.0;
+          target.lArmZ = -1.26;
+          target.lForeY = -0.22;
+
+          target.spineX = 0.14 + press * 0.025;
+          target.spineZ = -0.02;
+        } else if (isYawnNow) {
+          // Cute sleepy yawn, right hand near mouth
+          target.rArmX = -0.95;
+          target.rArmY = 0.52;
+          target.rArmZ = 1.05;
+          target.rForeY = 1.68;
+          target.spineX = -0.04;
+        } else if (currentState === "thinking") {
+          // Right hand thoughtfully raised INWARD to chin
+          const ponder = Math.sin(t * 2.1) * 0.03;
+          target.rArmX = -0.92 + ponder;
+          target.rArmY = 0.52;
+          target.rArmZ = 1.06;
+          target.rForeY = 1.68 + ponder;
+          target.rForeZ = 0.08;
+          target.rHandZ = 0.12;
+
+          target.lArmX = -0.18;
+          target.lArmY = -0.25;
+          target.lArmZ = -1.20;
+          target.lForeY = -0.65;
+          target.spineZ = -0.025;
+        } else if (currentState === "speaking") {
+          // Natural conversational gestures with forearms angled gently inward
+          const g1 = Math.sin(t * 3.4);
+          const g2 = Math.cos(t * 2.5);
+          target.rArmX = -0.36 + g1 * 0.08;
+          target.rArmY = 0.36;
+          target.rArmZ = 1.15 + g2 * 0.04;
+          target.rForeY = 1.12 + g1 * 0.16;
+          target.rForeZ = 0.06;
+          target.rHandZ = g1 * 0.10;
+
+          target.lArmX = -0.24 - g2 * 0.06;
+          target.lArmY = -0.28;
+          target.lArmZ = -1.18 - g1 * 0.03;
+          target.lForeY = -0.78 - g2 * 0.12;
+          target.lForeZ = -0.04;
+          target.lHandZ = -g2 * 0.08;
+        } else if (currentState === "listening") {
+          // Attentive relaxed lean with hands softly folded inward in front
+          target.lArmX = -0.22;
+          target.lArmY = -0.35;
+          target.lArmZ = -1.20;
+          target.lForeY = -0.72;
+
+          target.rArmX = -0.22;
+          target.rArmY = 0.35;
+          target.rArmZ = 1.20;
+          target.rForeY = 0.72;
+          target.spineX = 0.045;
+        } else if (currentState === "music") {
+          // Cozy rhythm bounce with forearms gently inward
+          const beat = Math.sin(t * 3.8);
+          target.lArmX = -0.22 + beat * 0.06;
+          target.lArmY = -0.26;
+          target.lArmZ = -1.16 - beat * 0.04;
+          target.lForeY = -0.78 + Math.cos(t * 3.8) * 0.14;
+
+          target.rArmX = -0.22 - beat * 0.06;
+          target.rArmY = 0.26;
+          target.rArmZ = 1.16 + beat * 0.04;
+          target.rForeY = 0.78 - Math.cos(t * 3.8) * 0.14;
+
+          target.spineZ = beat * 0.035;
+          target.spineX = Math.sin(t * 7.6) * 0.018;
+        }
+
+        // Smoothly interpolate all arm/torso bones
+        const poseLerp = Math.min(1, dt * 6.5);
+        for (const k of Object.keys(pose)) {
+          pose[k] += (target[k] - pose[k]) * poseLerp;
+        }
+
+        if (chest) {
+          chest.rotation.x = pose.spineX;
+          chest.rotation.z = pose.spineZ;
+        }
+        if (lArm) {
+          lArm.rotation.x = pose.lArmX;
+          lArm.rotation.y = pose.lArmY;
+          lArm.rotation.z = pose.lArmZ;
+        }
+        if (rArm) {
+          rArm.rotation.x = pose.rArmX;
+          rArm.rotation.y = pose.rArmY;
+          rArm.rotation.z = pose.rArmZ;
+        }
+        if (lFore) {
+          lFore.rotation.y = pose.lForeY;
+          lFore.rotation.z = pose.lForeZ;
+        }
+        if (rFore) {
+          rFore.rotation.x = pose.rForeX;
+          rFore.rotation.y = pose.rForeY;
+          rFore.rotation.z = pose.rForeZ;
+        }
+        if (lHand) lHand.rotation.z = pose.lHandZ;
+        if (rHand) {
+          rHand.rotation.x = pose.rHandX;
+          rHand.rotation.y = pose.rHandY;
+          rHand.rotation.z = pose.rHandZ;
+        }
+        currentVrm.scene.position.z = pose.modelZ;
+        if (touchRipple) {
+          const activeRipple = isReachNow && pose.modelZ > 0.22;
+          if (activeRipple && rHand) {
+            const hp = new THREE.Vector3();
+            rHand.getWorldPosition(hp);
+            hp.project(camera);
+            const sx = (hp.x * 0.5 + 0.5) * window.innerWidth;
+            const sy = (-hp.y * 0.5 + 0.5) * window.innerHeight - 28;
+            touchRipple.style.left = `${sx}px`;
+            touchRipple.style.top = `${sy}px`;
+          }
+          touchRipple.classList.toggle("active", activeRipple);
+        }
+
+        // Smooth finger pose (+Z curls right fingers INWARD onto palm for clean ✌️ peace sign)
+        const peaceLerp = Math.min(1, dt * 10.0);
+        const targetCurl = isPoseNow ? 1.35 : 0.0;
+        const rRing1 = hum?.getNormalizedBoneNode("rightRingProximal");
+        const rRing2 = hum?.getNormalizedBoneNode("rightRingIntermediate");
+        const rPinky1 = hum?.getNormalizedBoneNode("rightLittleProximal");
+        const rPinky2 = hum?.getNormalizedBoneNode("rightLittleIntermediate");
+        const rThumb1 = hum?.getNormalizedBoneNode("rightThumbProximal");
+        const rThumb2 = hum?.getNormalizedBoneNode("rightThumbDistal");
+        const rIdx1 = hum?.getNormalizedBoneNode("rightIndexProximal");
+        const rMid1 = hum?.getNormalizedBoneNode("rightMiddleProximal");
+        for (const b of [rRing1, rRing2, rPinky1, rPinky2]) {
+          if (b) b.rotation.z += (targetCurl - b.rotation.z) * peaceLerp;
+        }
+        if (rThumb1) {
+          rThumb1.rotation.y += ((isPoseNow ? -0.55 : 0.0) - rThumb1.rotation.y) * peaceLerp;
+          rThumb1.rotation.z += ((isPoseNow ? 0.55 : 0.0) - rThumb1.rotation.z) * peaceLerp;
+        }
+        if (rThumb2) rThumb2.rotation.z += ((isPoseNow ? 0.45 : 0.0) - rThumb2.rotation.z) * peaceLerp;
+        if (rIdx1) rIdx1.rotation.y += ((isPoseNow ? -0.14 : 0.0) - rIdx1.rotation.y) * peaceLerp;
+        if (rMid1) rMid1.rotation.y += ((isPoseNow ? 0.14 : 0.0) - rMid1.rotation.y) * peaceLerp;
+
+        if (head) {
+          let tx = mouse.y * 0.12;
+          let ty = mouse.x * 0.18;
+          let tz = Math.sin(t * 0.9) * 0.02;
+
+          if (isPoseNow) {
+            tx = -0.04; ty = 0.08; tz = -0.13;
+          } else if (currentState === "thinking") {
+            tx -= 0.08; ty += 0.12; tz = 0.09;
+          } else if (currentState === "listening") {
+            tx += 0.06; tz = -0.05;
+          } else if (currentState === "music") {
+            tz = Math.sin(t * 3.8) * 0.09;
+            tx += Math.sin(t * 7.6) * 0.028;
+          } else if (isAngryNow) {
+            tx += 0.05; tz = Math.sin(t * 12.0) * 0.02;
+          } else if (isBlushingNow) {
+            tx += 0.07; ty -= 0.10; tz = -0.09;
+          }
+
+          head.rotation.x += (tx - head.rotation.x) * 0.09;
+          head.rotation.y += (ty - head.rotation.y) * 0.09;
+          head.rotation.z += (tz - head.rotation.z) * 0.09;
+        }
+
+        // Smooth blushing decals fade
+        const targetBlush = isBlushingNow ? 0.78 : 0.0;
+        blushOpacity += (targetBlush - blushOpacity) * 0.14;
+        for (const mat of blushMaterials) {
+          mat.opacity = blushOpacity;
+        }
+
+        // Smoothly move headphones onto ears during music, down around neck otherwise
+        const targetHp = (currentState === "music" || musicPlaying) ? 1.0 : 0.0;
+        hpMusicLerp += (targetHp - hpMusicLerp) * 0.08;
+        if (headphonesGroup) {
+          headphonesGroup.position.y = -0.088 + hpMusicLerp * 0.091;
+          headphonesGroup.position.z = 0.072 - hpMusicLerp * 0.069;
+          headphonesGroup.rotation.x = -0.82 * (1.0 - hpMusicLerp);
+          const hpScale = 0.68 + hpMusicLerp * 0.34;
+          headphonesGroup.scale.setScalar(hpScale);
+        }
+
+        // Glow colors for star hairpin and headphone rings
+        let glowHex = customAccentHex;
+        let hpRingHex = 0x3f3f46;
+        if (isBlushingNow) {
+          glowHex = 0xf472b6;
+          hpRingHex = 0xf472b6;
+        } else if (isPoseNow) {
+          glowHex = 0xfde047;
+          hpRingHex = 0xfde047;
+        } else if (isAngryNow) {
+          glowHex = 0xef4444;
+          hpRingHex = 0xef4444;
+        } else if (currentState === "music" || musicPlaying) {
+          glowHex = 0x38bdf8;
+          hpRingHex = 0x38bdf8;
+        } else if (currentState === "thinking") {
+          glowHex = 0xfde68a;
+        } else if (currentState === "listening") {
+          glowHex = 0xf87171;
+          hpRingHex = 0xf87171;
+        }
+        if (starMat) {
+          starMat.emissive.setHex(glowHex);
+          starMat.emissiveIntensity = 0.55 + Math.sin(t * 2.5) * 0.2;
+        }
+        for (const rmat of hpRingMats) {
+          rmat.color.setHex(hpRingHex);
+        }
+
+        // Also keep cute pink/red/gold rim light while blushing/angry/posing
+        if (isBlushingNow) {
+          rimLight.color.setHex(0xf472b6);
+        } else if (isPoseNow) {
+          rimLight.color.setHex(0xfde047);
+        } else if (isAngryNow) {
+          rimLight.color.setHex(0xef4444);
+        }
+
+        // Clean expressions (never double-close eyes!)
+        resetExpressions(currentVrm);
+        let skipBlink = false;
+
+        if (isBlushingNow && currentState !== "speaking") {
+          setExpression(currentVrm, ["relaxed"], 0.45);
+          setExpression(currentVrm, ["ih"], 0.25);
+        } else if (isPoseNow && currentState !== "speaking") {
+          // Cute camera smile + playful wink!
+          setExpression(currentVrm, ["happy", "joy"], 0.55);
+          setExpression(currentVrm, ["blinkLeft"], 0.85);
+          setExpression(currentVrm, ["aa"], 0.22);
+          skipBlink = true;
+        } else if (isAngryNow && currentState !== "speaking") {
+          setExpression(currentVrm, ["angry"], 0.95);
+        } else if (currentState === "music") {
+          setExpression(currentVrm, ["happy", "joy"], 0.9);
+          skipBlink = true; // happy already closes eyes cutely!
+        } else if (isWinkNow && currentState !== "speaking") {
+          setExpression(currentVrm, ["happy", "joy"], 0.35);
+          setExpression(currentVrm, ["blinkLeft"], 0.95);
+          skipBlink = true;
+        } else if (isWaveNow && currentState !== "speaking") {
+          setExpression(currentVrm, ["happy", "joy"], 0.65);
+          setExpression(currentVrm, ["aa"], 0.22);
+        } else if (isHappyNow && currentState !== "speaking") {
+          setExpression(currentVrm, ["happy", "joy"], 0.95);
+          setExpression(currentVrm, ["aa"], 0.45);
+          skipBlink = true;
+        } else if (isReachNow && currentState !== "speaking") {
+          setExpression(currentVrm, ["relaxed"], 0.45);
+          setExpression(currentVrm, ["happy"], 0.30);
+          setExpression(currentVrm, ["oh"], 0.15);
+        } else if (isYawnNow && currentState !== "speaking") {
+          setExpression(currentVrm, ["blink"], 0.9);
+          setExpression(currentVrm, ["oh"], 0.65);
+          skipBlink = true;
+        } else if (currentState === "thinking") {
+          setExpression(currentVrm, ["oh"], 0.15);
+        } else if (currentState === "speaking") {
+          if (isAngryNow) setExpression(currentVrm, ["angry"], 0.65);
+          else if (isBlushingNow) setExpression(currentVrm, ["relaxed"], 0.25);
+          else if (isWinkNow) {
+            setExpression(currentVrm, ["blinkLeft"], 0.95);
+            skipBlink = true;
+          }
+          // Natural, clearly visible lip-sync (weighted toward open vowels aa/oh so VRoid mouth moves well)
+          lipTimer -= dt;
+          if (lipTimer <= 0) {
+            if (!lipPause && Math.random() < 0.18) {
+              lipPause = true;
+              lipTarget = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
+              lipTimer = 0.09 + Math.random() * 0.14;
+            } else {
+              lipPause = false;
+              const vowels = ["aa", "aa", "aa", "oh", "oh", "ee", "ou", "ih"];
+              const pick = vowels[Math.floor(Math.random() * vowels.length)];
+              const amp = 0.45 + Math.random() * 0.48;
+              lipTarget = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
+              lipTarget[pick] = amp;
+              lipTimer = 0.09 + Math.random() * 0.11;
+            }
+          }
+          // Subtle head nod while speaking
+          if (head) {
+            head.rotation.x += (Math.sin(t * 5.2) * 0.03) * 0.12;
+          }
+        } else {
+          lipTarget = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
+          lipTimer = 0;
+          lipPause = false;
+        }
+
+        // Smoothly glide vowel shapes so the mouth never snaps robotically
+        const lipLerp = Math.min(1, dt * 16.0);
+        for (const v of ["aa", "ih", "ou", "ee", "oh"]) {
+          lip[v] += (lipTarget[v] - lip[v]) * lipLerp;
+          if (lip[v] > 0.01) {
+            setExpression(currentVrm, [v], lip[v]);
+          }
+        }
+
+        // Natural blinking only when eyes are open
+        blinkTimer -= dt;
+        if (blinkTimer <= 0 && blinkPhase === 0) {
+          blinkPhase = 1;
+          blinkTimer = 2.6 + Math.random() * 2.8;
+        }
+        if (!skipBlink && blinkPhase > 0) {
+          blinkPhase -= dt * 8.0;
+          const bv = blinkPhase > 0 ? Math.sin(blinkPhase * Math.PI) : 0;
+          if (blinkPhase <= 0) blinkPhase = 0;
+          setExpression(currentVrm, ["blink"], bv);
+        }
+
+        currentVrm.update(dt);
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>

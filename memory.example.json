@@ -1,0 +1,19 @@
+{
+  "assistant_name": "Мирель",
+  "introduced": false,
+  "base_personality": "спокойная, милая, с лёгким юмором, подстраивается под пользователя",
+  "user": {
+    "city": "Kyiv",
+    "city_label": "Киеве",
+    "games": [],
+    "music": [],
+    "hobbies": [],
+    "programming_languages": [],
+    "notes": []
+  },
+  "habits": {
+    "sessions": 0,
+    "active_hours": {},
+    "game_hours": {}
+  }
+}
