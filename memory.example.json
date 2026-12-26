@@ -3,8 +3,10 @@
   "introduced": false,
   "base_personality": "спокойная, милая, с лёгким юмором, подстраивается под пользователя",
   "user": {
-    "city": "Kyiv",
-    "city_label": "Киеве",
+    "city": "auto",
+    "city_label": "",
+    "country": "",
+    "geo_detected": false,
     "games": [],
     "music": [],
     "hobbies": [],

@@ -1,13 +1,18 @@
 # Секреты и локальные данные — НЕ выкладывать на GitHub!
 config.json
 memory.json
+memory_rag.db
 history.json
+mirel.log
 telegram.session
 telegram_config.json
+config/app_aliases.user.json
 .venv/
 __pycache__/
 *.pyc
+*.pyo
 .win_browser_profile/
 dist/
 voices/*.onnx
+voices/*.onnx.json
 voices/*.pt

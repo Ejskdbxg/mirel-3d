@@ -18,9 +18,10 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gdk, GLib, Gtk
 
+IS_WINDOWS = sys.platform == "win32"
 APP_DIR = Path(__file__).parent
 ASSETS_DIR = APP_DIR / "assets"
-VENV_PYTHON = APP_DIR / ".venv" / "bin" / "python"
+VENV_PYTHON = APP_DIR / ".venv" / ("Scripts/python.exe" if IS_WINDOWS else "bin/python")
 WORKER_SCRIPT = APP_DIR / "worker.py"
 
 CSS = b"""
@@ -530,12 +531,11 @@ class MirelWindow(Gtk.ApplicationWindow):
     def _on_open_3d(self):
         script = APP_DIR / "mirel_3d.py"
         if script.exists():
-            subprocess.Popen(
-                ["python3", str(script)],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                start_new_session=True,
-            )
+            py_exe = str(VENV_PYTHON) if VENV_PYTHON.exists() else sys.executable
+            kwargs = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+            if not IS_WINDOWS:
+                kwargs["start_new_session"] = True
+            subprocess.Popen([py_exe, str(script)], **kwargs)
 
     def _on_look_screen(self):
         self._append_msg("Ты", "Посмотри экран и послушай звук (6 сек)", "экран + звук")

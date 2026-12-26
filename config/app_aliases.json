@@ -1,0 +1,152 @@
+{
+  "epic_games": {
+    "friendly": "Epic Games Launcher",
+    "aliases": ["епик", "эпик", "epic", "egs", "epic games", "epic games launcher", "эпик геймс", "эпик лаунчер"],
+    "linux_candidates": ["EpicGamesLauncher", "epicgameslauncher", "epic-games-launcher", "epic-games-launcher.desktop", "com.epicgames.launcher.desktop", "heroic", "com.heroicgameslauncher.hgl.desktop"],
+    "win_candidates": ["EpicGamesLauncher"],
+    "web_fallback": "https://store.epicgames.com"
+  },
+  "heroic": {
+    "friendly": "Heroic Games Launcher",
+    "aliases": ["heroic", "хероик", "героик"],
+    "linux_candidates": ["com.heroicgameslauncher.hgl.desktop", "heroic"],
+    "win_candidates": ["Heroic"]
+  },
+  "telegram": {
+    "friendly": "Telegram",
+    "aliases": ["тг", "телега", "телеграм", "телеграмм", "не грамм", "telegram", "tg"],
+    "linux_candidates": ["org.telegram.desktop.desktop", "Telegram", "telegram-desktop"],
+    "win_candidates": ["telegram"],
+    "web_fallback": "https://web.telegram.org"
+  },
+  "discord": {
+    "friendly": "Discord",
+    "aliases": ["дс", "дискорд", "discord", "ds", "vesktop", "вескоп"],
+    "linux_candidates": ["vesktop.desktop", "dev.vencord.Vesktop.desktop", "discord.desktop", "discord", "vesktop"],
+    "win_candidates": ["discord"],
+    "web_fallback": "https://discord.com/app"
+  },
+  "steam": {
+    "friendly": "Steam",
+    "aliases": ["стим", "steam"],
+    "linux_candidates": ["steam.desktop", "steam"],
+    "win_candidates": ["steam"],
+    "web_fallback": "https://store.steampowered.com"
+  },
+  "browser": {
+    "friendly": "браузер",
+    "aliases": ["браузер", "browser", "фаерфокс", "firefox", "лиса"],
+    "linux_candidates": ["firefox.desktop", "firefox", "chromium.desktop", "chromium", "google-chrome.desktop", "google-chrome"],
+    "win_candidates": ["msedge", "firefox", "chrome"]
+  },
+  "chrome": {
+    "friendly": "Chrome / Chromium",
+    "aliases": ["хром", "chrome", "chromium", "гугл хром", "хромиум"],
+    "linux_candidates": ["google-chrome.desktop", "google-chrome", "chromium.desktop", "chromium"],
+    "win_candidates": ["chrome"]
+  },
+  "files": {
+    "friendly": "файловый менеджер",
+    "aliases": ["файловый", "файлы", "проводник", "менеджер файлов", "explorer", "dolphin", "nautilus", "thunar"],
+    "linux_candidates": ["org.kde.dolphin.desktop", "dolphin", "nautilus", "thunar", "nemo", "pcmanfm"],
+    "win_candidates": ["explorer"]
+  },
+  "calculator": {
+    "friendly": "калькулятор",
+    "aliases": ["калькулятор", "calc", "calculator", "кальк"],
+    "linux_candidates": ["org.gnome.Calculator.desktop", "kcalc", "gnome-calculator", "galculator", "qalculate-gtk", "speedcrunch"],
+    "win_candidates": ["calc"]
+  },
+  "spotify": {
+    "friendly": "Spotify",
+    "aliases": ["споти", "спотик", "спотифай", "спотифайн", "спотифи", "spotify"],
+    "linux_candidates": ["spotify.desktop", "spotify", "spotify-launcher"],
+    "win_candidates": ["spotify"],
+    "web_fallback": "https://open.spotify.com"
+  },
+  "terminal": {
+    "friendly": "терминал",
+    "aliases": ["терминал", "terminal", "консоль", "console", "kitty", "alacritty", "wezterm", "foot", "konsole", "китти"],
+    "linux_candidates": ["kitty.desktop", "kitty", "Alacritty.desktop", "alacritty", "wezterm", "foot", "konsole", "gnome-terminal", "xterm", "x-terminal-emulator"],
+    "win_candidates": ["wt", "cmd"]
+  },
+  "obs": {
+    "friendly": "OBS Studio",
+    "aliases": ["обс", "obs", "obs studio"],
+    "linux_candidates": ["com.obsproject.Studio.desktop", "obs"],
+    "win_candidates": ["obs64"]
+  },
+  "code": {
+    "friendly": "VS Code",
+    "aliases": ["code", "vscode", "vs code", "вс код", "вскод", "редактор кода"],
+    "linux_candidates": ["code.desktop", "code-oss.desktop", "code", "code-oss", "codium"],
+    "win_candidates": ["code"]
+  },
+  "cs2": {
+    "friendly": "Counter-Strike 2",
+    "aliases": ["кс", "кс2", "кс 2", "cs", "cs2", "cs 2", "counter strike", "counter-strike 2", "контра"],
+    "linux_candidates": ["Counter-Strike 2.desktop"],
+    "win_candidates": []
+  },
+  "roblox": {
+    "friendly": "Roblox / Sober",
+    "aliases": ["роблокс", "roblox", "sober", "собер"],
+    "linux_candidates": ["org.vinegarhq.Sober", "org.vinegarhq.Sober.desktop", "sober"],
+    "win_candidates": []
+  },
+  "minecraft": {
+    "friendly": "Minecraft",
+    "aliases": ["майн", "майнкрафт", "minecraft", "freesmlauncher", "prism"],
+    "linux_candidates": ["org.freesmlauncher.FreesmLauncher.desktop", "org.prismlauncher.PrismLauncher.desktop", "prismlauncher", "minecraft-launcher"],
+    "win_candidates": []
+  },
+  "youtube": {
+    "friendly": "YouTube",
+    "aliases": ["ютуб", "youtube", "ют"],
+    "linux_candidates": [],
+    "win_candidates": [],
+    "web_fallback": "https://www.youtube.com"
+  },
+  "youtube_music": {
+    "friendly": "YouTube Music",
+    "aliases": ["ютуб мьюзик", "ютуб музыка", "youtube music", "yt music"],
+    "linux_candidates": [],
+    "win_candidates": [],
+    "web_fallback": "https://music.youtube.com"
+  },
+  "twitch": {
+    "friendly": "Twitch",
+    "aliases": ["твич", "twitch"],
+    "linux_candidates": [],
+    "win_candidates": [],
+    "web_fallback": "https://www.twitch.tv"
+  },
+  "yandex_music": {
+    "friendly": "Яндекс Музыка",
+    "aliases": ["яндекс музыка", "яндекс.музыка", "yandex music"],
+    "linux_candidates": [],
+    "win_candidates": [],
+    "web_fallback": "https://music.yandex.ru"
+  },
+  "vk": {
+    "friendly": "ВКонтакте",
+    "aliases": ["вк", "вконтакте", "vk"],
+    "linux_candidates": [],
+    "win_candidates": [],
+    "web_fallback": "https://vk.com"
+  },
+  "chatgpt": {
+    "friendly": "ChatGPT",
+    "aliases": ["чатгпт", "chatgpt", "гпт"],
+    "linux_candidates": [],
+    "win_candidates": [],
+    "web_fallback": "https://chatgpt.com"
+  },
+  "github": {
+    "friendly": "GitHub",
+    "aliases": ["гитхаб", "github"],
+    "linux_candidates": [],
+    "win_candidates": [],
+    "web_fallback": "https://github.com"
+  }
+}

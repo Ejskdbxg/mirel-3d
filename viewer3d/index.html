@@ -81,11 +81,10 @@
       display: flex;
       align-items: center;
       gap: 6px;
-      background: rgba(15, 15, 22, 0.78);
+      background: rgba(15, 15, 22, 0.90);
       border: 1px solid rgba(255, 255, 255, 0.11);
       border-radius: 12px;
       padding: 7px 12px;
-      backdrop-filter: blur(10px);
     }
     #title {
       font-size: 14px;
@@ -105,17 +104,78 @@
     #status-pill.listening { color: #f87171; border-color: rgba(248,113,113,0.4); }
     #status-pill.thinking  { color: #fde68a; border-color: rgba(253,230,138,0.4); }
     #status-pill.speaking  { color: #fafafa; border-color: rgba(255,255,255,0.35); }
-    #status-pill.blushing  { color: #f472b6; border-color: rgba(244,114,182,0.45); }
-    #status-pill.angry     { color: #ef4444; border-color: rgba(239,68,68,0.45); }
-    #status-pill.pose      { color: #fde047; border-color: rgba(253,224,71,0.50); }
-    #status-pill.wink      { color: #c4b5fd; border-color: rgba(196,181,253,0.45); }
-    #status-pill.wave      { color: #7dd3fc; border-color: rgba(125,211,252,0.45); }
-    #status-pill.happy     { color: #86efac; border-color: rgba(134,239,172,0.45); }
-    #status-pill.yawn      { color: #cbd5e1; border-color: rgba(203,213,225,0.40); }
-    #status-pill.reach     { color: #a5b4fc; border-color: rgba(165,180,252,0.45); }
+    #status-pill.blushing  { color: #f472b6; border-color: rgba(244,114,182,0.50); }
+    #status-pill.angry     { color: #f87171; border-color: rgba(239,68,68,0.50); }
+    #status-pill.surprised { color: #fde047; border-color: rgba(253,224,71,0.50); }
+    #status-pill.shock     { color: #a78bfa; border-color: rgba(167,139,250,0.50); }
+    #status-pill.sad       { color: #60a5fa; border-color: rgba(96,165,250,0.50); }
+    #status-pill.pout      { color: #5eead4; border-color: rgba(94,234,212,0.50); }
+    #status-pill.love      { color: #fb7185; border-color: rgba(251,113,133,0.55); }
+    #status-pill.smug      { color: #fbbf24; border-color: rgba(251,191,36,0.50); }
+    #status-pill.cover_eyes, #status-pill.flinch, #status-pill.peek, #status-pill.panic_shake {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.72);
+    }
     #status-pill.music     { color: #38bdf8; border-color: rgba(56,189,248,0.45); }
 
-    #header-gear {
+    /* Anime 2D floating emotion FX overlay tracked around Mirel's head */
+    #anime-fx {
+      position: fixed;
+      left: 50%;
+      top: 32%;
+      width: 240px;
+      height: 220px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 7;
+    }
+    .fx-item {
+      position: absolute;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      filter: drop-shadow(0 2px 8px rgba(0,0,0,0.45));
+      user-select: none;
+    }
+    @keyframes fx-float {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-7px) scale(1.08); }
+    }
+    @keyframes fx-pop {
+      0%, 100% { transform: scale(1) rotate(-4deg); }
+      50% { transform: scale(1.16) rotate(4deg); }
+    }
+    @keyframes fx-shake {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(-2px, 1px); }
+      75% { transform: translate(2px, -1px); }
+    }
+    @keyframes fx-tear {
+      0% { transform: translateY(0px); opacity: 0.95; }
+      100% { transform: translateY(22px); opacity: 0.1; }
+    }
+    #anime-fx.fx-blushing .fx-sweat { opacity: 1; animation: fx-float 1.6s ease-in-out infinite; }
+    #anime-fx.fx-angry .fx-anger { opacity: 1; animation: fx-pop 0.55s ease-in-out infinite; }
+    #anime-fx.fx-surprised .fx-excl { opacity: 1; animation: fx-pop 0.65s ease-in-out infinite; }
+    #anime-fx.fx-shock .fx-shock { opacity: 1; animation: fx-shake 0.18s linear infinite; }
+    #anime-fx.fx-shock .fx-gloom { opacity: 0.65; }
+    #anime-fx.fx-sad .fx-tear { opacity: 1; animation: fx-tear 1.5s ease-in infinite; }
+    #anime-fx.fx-pout .fx-pout { opacity: 1; animation: fx-float 1.8s ease-in-out infinite; }
+    #anime-fx.fx-love .fx-heart { opacity: 1; animation: fx-float 1.4s ease-in-out infinite; }
+    #anime-fx.fx-smug .fx-smug { opacity: 1; animation: fx-pop 1.8s ease-in-out infinite; }
+    #anime-fx.fx-cover_eyes .fx-gloom { opacity: 0.72; }
+    #anime-fx.fx-cover_eyes .fx-shock { opacity: 0.85; animation: fx-shake 0.25s linear infinite; }
+    #anime-fx.fx-flinch .fx-excl { opacity: 1; animation: fx-pop 0.35s ease-in-out infinite; }
+    #anime-fx.fx-peek .fx-sweat { opacity: 0.9; animation: fx-float 1.4s ease-in-out infinite; }
+    #anime-fx.fx-panic_shake .fx-gloom { opacity: 0.88; }
+    #anime-fx.fx-panic_shake .fx-shock { opacity: 1; animation: fx-shake 0.12s linear infinite; }
+    .fx-gloom {
+      top: 18px; left: 50%; width: 150px; height: 95px;
+      transform: translateX(-50%);
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center top, rgba(30, 27, 75, 0.9) 0%, rgba(15, 23, 42, 0.0) 72%);
+    }
+
+    #header-gear, #header-mini {
       background: rgba(32, 32, 43, 0.9);
       border: 1px solid rgba(255, 255, 255, 0.10);
       border-radius: 8px;
@@ -124,7 +184,84 @@
       color: #d4d4d8;
       cursor: pointer;
     }
-    #header-gear:hover { color: #fafafa; border-color: rgba(255,255,255,0.28); }
+    #header-gear:hover, #header-mini:hover { color: #fafafa; border-color: rgba(255,255,255,0.28); }
+    body.mini-mode #header { opacity: 0.12; transition: opacity 0.25s ease; }
+    body.mini-mode #header:hover { opacity: 0.96; }
+    body.mini-mode #bottom-panel, body.mini-mode #custom-panel { display: none !important; }
+    html.overlay-mode, body.overlay-mode,
+    body.overlay-mode #canvas-wrap,
+    body.overlay-mode canvas {
+      background: transparent !important;
+      background-image: none !important;
+    }
+    body.overlay-mode #loading {
+      background: transparent !important;
+    }
+    body.overlay-mode #mood-aura {
+      display: none !important;
+    }
+    /* В режиме оверлея на рабочем столе остаётся ТОЛЬКО 3D-модель; панели скрыты до наведения */
+    body.overlay-mode #header,
+    body.overlay-mode #bottom-panel,
+    body.overlay-mode #custom-panel {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    body.overlay-mode:hover #header,
+    body.overlay-mode:hover #bottom-panel,
+    body.overlay-mode:focus-within #bottom-panel,
+    body.overlay-mode.panel-hover #header,
+    body.overlay-mode.panel-hover #bottom-panel,
+    body.overlay-mode #header:hover,
+    body.overlay-mode #bottom-panel:hover,
+    body.overlay-mode #custom-panel.open {
+      opacity: 0.96;
+      pointer-events: auto;
+    }
+
+    /* Memory editor modal */
+    #memory-modal {
+      position: fixed;
+      inset: 52px 12px 62px 12px;
+      z-index: 25;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px;
+      background: rgba(13, 13, 20, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 14px;
+      overflow-y: auto;
+      font-size: 11.5px;
+    }
+    #memory-modal.open { display: flex; }
+    .mem-field { display: flex; flex-direction: column; gap: 3px; }
+    .mem-field label { color: #a1a1aa; font-size: 10px; font-weight: 600; }
+    .mem-field input, .mem-field textarea {
+      background: rgba(24, 24, 34, 0.95);
+      color: #fafafa;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-family: inherit;
+      font-size: 11px;
+      outline: none;
+    }
+    .mem-field textarea { resize: vertical; min-height: 44px; }
+    .mem-actions { display: flex; gap: 6px; margin-top: auto; }
+    .mem-actions button {
+      flex: 1;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.14);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #mem-save { background: #fafafa; color: #09090b; }
+    #mem-close { background: rgba(32,32,44,0.95); color: #d4d4d8; }
     #custom-panel {
       position: fixed;
       top: 56px;
@@ -135,10 +272,9 @@
       flex-direction: column;
       gap: 10px;
       padding: 12px;
-      background: rgba(15, 15, 22, 0.90);
+      background: rgba(15, 15, 22, 0.94);
       border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 12px;
-      backdrop-filter: blur(12px);
       font-size: 11.5px;
     }
     #custom-panel.open { display: flex; }
@@ -167,8 +303,57 @@
     .theme-btn:hover { color: #fff; border-color: rgba(255,255,255,0.3); }
     .cp-range { width: 100%; accent-color: #fafafa; }
 
-    /* Emotion quick bar (hidden) */
-    #mood-bar { display: none; }
+    body.low-spec #header,
+    body.low-spec #chat,
+    body.low-spec #custom-panel,
+    body.low-spec #mood-bar button {
+      backdrop-filter: none !important;
+    }
+    body.low-spec #mood-aura {
+      display: none !important;
+    }
+    #mood-bar {
+      display: none;
+    }
+    #mood-bar button {
+      background: rgba(20, 20, 30, 0.80);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 9px;
+      color: #d4d4d8;
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 4px 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    #mood-bar button:hover {
+      background: rgba(40, 40, 56, 0.92);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+    #mood-bar button.active {
+      background: rgba(244, 114, 182, 0.24);
+      border-color: rgba(244, 114, 182, 0.65);
+      color: #fff;
+    }
+    #model-select {
+      width: 100%;
+      background: rgba(28, 28, 40, 0.95);
+      color: #fafafa;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-family: inherit;
+      font-size: 11px;
+      outline: none;
+    }
+    .cp-hint {
+      color: #71717a;
+      font-size: 9.5px;
+      line-height: 1.3;
+      margin-top: 4px;
+    }
 
     /* Chat overlay docked at bottom */
     #bottom-panel {
@@ -188,10 +373,9 @@
       flex-direction: column;
       gap: 6px;
       padding: 8px;
-      background: rgba(12, 12, 18, 0.78);
+      background: rgba(12, 12, 18, 0.90);
       border: 1px solid rgba(255, 255, 255, 0.10);
       border-radius: 12px;
-      backdrop-filter: blur(10px);
     }
     #chat.open { display: flex; }
     #chat::-webkit-scrollbar { width: 4px; }
@@ -278,6 +462,100 @@
       font-size: 13px;
       transition: opacity 0.35s ease;
     }
+
+    /* Signboard / Reminder card overlay anchored near Mirel */
+    #signboard {
+      position: fixed;
+      left: 50%;
+      bottom: 84px;
+      transform: translateX(-50%) translateY(10px);
+      max-width: 280px;
+      min-width: 190px;
+      z-index: 22;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px 12px;
+      background: rgba(18, 18, 28, 0.94);
+      border: 1px solid rgba(244, 114, 182, 0.45);
+      border-radius: 12px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+      color: #fafafa;
+      font-size: 12px;
+      line-height: 1.35;
+      opacity: 0;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    #signboard.open {
+      display: flex;
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .sb-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: #f9a8d4;
+    }
+    .sb-actions {
+      display: flex;
+      gap: 6px;
+      justify-content: flex-end;
+    }
+    #subtitle-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%) translateY(8px);
+      max-width: 340px;
+      padding: 8px 13px;
+      border-radius: 12px;
+      background: rgba(15, 15, 24, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #f4f4f5;
+      font-size: 12px;
+      line-height: 1.35;
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 21;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    #subtitle-toast.open {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+      margin-top: 2px;
+    }
+    .sb-btn {
+      background: rgba(40, 40, 56, 0.95);
+      color: #e4e4e7;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 7px;
+      padding: 3px 8px;
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .sb-btn:hover { background: rgba(244, 114, 182, 0.25); color: #fff; }
+
+    /* Heart particles for cursor head-pat */
+    .pat-heart {
+      position: fixed;
+      pointer-events: none;
+      z-index: 26;
+      font-size: 18px;
+      user-select: none;
+      animation: pat-float 0.95s ease-out forwards;
+    }
+    @keyframes pat-float {
+      0%   { opacity: 0.95; transform: translate(-50%, -50%) scale(0.7); }
+      50%  { opacity: 1.0;  transform: translate(-50%, -88%) scale(1.15); }
+      100% { opacity: 0.0;  transform: translate(-50%, -135%) scale(0.95); }
+    }
   </style>
 
   <script type="importmap">
@@ -294,13 +572,57 @@
   <div id="loading">Загружаю 3D-Мирель…</div>
   <div id="mood-aura"></div>
   <div id="touch-ripple"></div>
+  <div id="anime-fx">
+    <div class="fx-item fx-gloom"></div>
+    <div class="fx-item fx-sweat" style="top:18px; left:24px; font-size:20px;">💦</div>
+    <div class="fx-item fx-sweat" style="top:24px; right:24px; font-size:18px; animation-delay:0.4s;">💧</div>
+    <div class="fx-item fx-anger" style="top:14px; left:30px; font-size:28px;">💢</div>
+    <div class="fx-item fx-anger" style="top:20px; right:26px; font-size:22px; animation-delay:0.2s;">💨</div>
+    <div class="fx-item fx-excl" style="top:12px; left:22px; font-size:30px; color:#fde047; font-weight:900;">!!</div>
+    <div class="fx-item fx-excl" style="top:18px; right:24px; font-size:24px; color:#fde047; animation-delay:0.25s;">✨</div>
+    <div class="fx-item fx-shock" style="top:16px; left:18px; font-size:24px; color:#93c5fd;">⚡</div>
+    <div class="fx-item fx-shock" style="top:26px; right:20px; font-size:20px;">💧</div>
+    <div class="fx-item fx-tear" style="top:102px; left:88px; font-size:16px;">💧</div>
+    <div class="fx-item fx-pout" style="top:18px; right:26px; font-size:22px; color:#5eead4;">〰</div>
+    <div class="fx-item fx-heart" style="top:16px; left:26px; font-size:22px;">💗</div>
+    <div class="fx-item fx-heart" style="top:8px; right:22px; font-size:24px; animation-delay:0.35s;">💖</div>
+    <div class="fx-item fx-heart" style="top:54px; right:8px; font-size:17px; animation-delay:0.7s;">💕</div>
+    <div class="fx-item fx-smug" style="top:18px; right:28px; font-size:24px; color:#fbbf24;">✦</div>
+  </div>
   <div id="canvas-wrap"></div>
+
+  <div id="signboard">
+    <div class="sb-head">
+      <span id="sb-title">📌 Напоминание</span>
+      <span id="sb-queue"></span>
+    </div>
+    <div id="sb-text">Выпрями спину!</div>
+    <div class="sb-actions">
+      <button id="sb-next" class="sb-btn">Дальше / Закрыть</button>
+    </div>
+  </div>
+  <div id="subtitle-toast"></div>
 
   <div id="header">
     <div id="title">✦ Мирель</div>
     <div class="pill" id="mode-pill">Local</div>
     <div class="pill" id="status-pill">Готова</div>
+    <button id="header-mini" title="Мини-режим">▫</button>
     <button id="header-gear" title="Кастомизация">⚙</button>
+  </div>
+
+  <div id="memory-modal">
+    <div style="font-weight:700; font-size:13px;">🧠 Память о тебе</div>
+    <div class="mem-field"><label>Город (для погоды)</label><input id="mem-city" type="text" placeholder="Slobozhanske" /></div>
+    <div class="mem-field"><label>Игры (через запятую)</label><input id="mem-games" type="text" placeholder="Minecraft, Stardew Valley" /></div>
+    <div class="mem-field"><label>Музыка (через запятую)</label><input id="mem-music" type="text" placeholder="Любимые треки" /></div>
+    <div class="mem-field"><label>Хобби (через запятую)</label><input id="mem-hobbies" type="text" /></div>
+    <div class="mem-field"><label>Языки программирования (через запятую)</label><input id="mem-langs" type="text" placeholder="Python, JS" /></div>
+    <div class="mem-field"><label>Заметки (по одной на строку)</label><textarea id="mem-notes"></textarea></div>
+    <div class="mem-actions">
+      <button id="mem-close">Закрыть</button>
+      <button id="mem-save">Сохранить</button>
+    </div>
   </div>
 
   <div id="custom-panel">
@@ -329,22 +651,41 @@
       <input id="light-slider" class="cp-range" type="range" min="0.6" max="2.0" step="0.05" value="1.45" />
     </div>
     <div>
+      <div class="cp-label">Персонаж (VRM модель)</div>
+      <select id="model-select">
+        <option value="../assets/mirel.vrm">mirel</option>
+      </select>
+      <div class="cp-hint">Кидай новые .vrm файлы в папку <code>assets/models/</code> и нажми F5.</div>
+    </div>
+    <div>
       <button id="wake-toggle" class="theme-btn" style="width:100%; text-align:center;">🗣 Отклик «Мирель»: ВЫКЛ</button>
+    </div>
+    <div>
+      <button id="mem-open-btn" class="theme-btn" style="width:100%; text-align:center;">🧠 Редактор памяти</button>
     </div>
   </div>
 
   <div id="bottom-panel">
     <div id="chat"></div>
+    <div id="mood-bar">
+      <button data-state="blushing">😳 Смущение</button>
+      <button data-state="angry">😠 Злость</button>
+      <button data-state="surprised">😲 Удивление</button>
+      <button data-state="shock">😱 Шок</button>
+      <button data-state="sad">😢 Грусть</button>
+      <button data-state="pout">😒 Обида</button>
+      <button data-state="love">😍 Влюблённость</button>
+      <button data-state="smug">😏 Хитрость</button>
+    </div>
     <div id="input-row">
       <input id="text-input" type="text" placeholder="Напиши Мирель…" autocomplete="off" />
       <button id="eye-btn" class="act-btn" title="Посмотреть экран и послушать звук (6 сек)">👁</button>
-      <button id="mic-btn" class="act-btn" title="Говорить в микрофон">🎙</button>
       <button id="send-btn" class="act-btn" title="Отправить">→</button>
     </div>
     <div id="footer">
       <button id="voice-toggle">🔊 Голос: ВКЛ</button>
       <button id="chat-toggle">💬 Чат</button>
-      <button id="watch-toggle">📡 Демка: ВЫКЛ</button>
+      <span id="always-on-badge" style="color:#86efac; font-weight:600;">● Глаза + Микрофон</span>
     </div>
   </div>
 
@@ -359,23 +700,121 @@
       speaking: "Говорю…",
       listening: "Слушаю…",
       thinking: "Думаю…",
-      blushing: "Смущаюсь",
+      blushing: "Смущаюсь!",
       angry: "Злюсь!",
-      pose: "Позирую!",
-      wink: "Подмигиваю",
-      wave: "Машу рукой!",
-      happy: "Ура!",
-      yawn: "Зеваю…",
-      reach: "Тянусь к тебе…",
+      surprised: "Удивлена!",
+      shock: "В шоке!",
+      sad: "Грущу…",
+      pout: "Обиделась!",
+      love: "Влюблена!",
+      smug: "Хитрю~",
+      wave: "Привет!",
+      cover_eyes: "Я не смотрю!",
+      flinch: "Ай!!",
+      peek: "Кто там?..",
+      panic_shake: "БЕЖИМ!!",
       music: "Слушаю музыку",
     };
+    const ANIME_MOODS = [
+      "blushing", "angry", "surprised", "shock", "sad", "pout", "love", "smug", "wave",
+      "cover_eyes", "flinch", "peek", "panic_shake",
+    ];
+    let fearLevel = 0;
+    let waveStartAt = 0;
+    let wasWaveActive = false;
+    let browLift = 0;
+    let browFurrow = 0;
 
     let currentState = "idle";
     let heldMood = null;
     let musicPlaying = false;
+    let lastMusicActiveAt = 0;
+    const MUSIC_UI_TTL_MS = 7000;
+    let musicBeatEnergy = 0;
+    let smoothBeatEnergy = 0;
+    let gamingSafe = false;
+    const floorY = 0.0;
+    // spawn_emerge state (character smoothly slides in from bottom screen edge on launch)
+    let spawnEmergeActive = false;
+    let spawnEmergeStartAt = 0;
+    let spawnEmergeDurationMs = 1400;
+    // head-pat state (hover & rubbing over crown)
+    let patConfig = { enabled: true, head_y_offset: 0.03, rub_threshold_px: 58, voice_cooldown_sec: 6.0 };
+    let overlayFpsCap = 45;
+    let overlayRenderScale = 1.0;
+    let patThrottleMs = 60;
+    let maxPatHearts = 8;
+    let framingPreset = new URLSearchParams(window.location.search).get("preset") || "half_body";
+    let framingPresets = {
+      waist_up:  { height_fraction: 0.50, cam_dist: 1.65, span_m: 0.80, top_pad: 0.08, emerge_drop: 0.58 },
+      half_body: { height_fraction: 0.60, cam_dist: 2.18, span_m: 1.08, top_pad: 0.08, emerge_drop: 0.78 },
+      full_body: { height_fraction: 0.70, cam_dist: 3.15, span_m: 1.64, top_pad: 0.09, emerge_drop: 0.94 },
+    };
+    let activeEmergeDrop = 0.78;
+    let cachedHeadY = null;
+    let cachedModelBox = null;
+    function getUiScaleFactor() {
+      return Math.max(0.65, Math.min(1.65, (window.innerHeight || 620) / 620));
+    }
+    let activePatHearts = 0;
+    let lastPatMoveAt = 0;
+    let lastMouseMoveAt = 0;
+    let patActive = false;
+    let patUntil = 0;
+    let patLastPos = null;
+    let patRubDist = 0;
+    let patLastBurstAt = 0;
+    // Perf & quality diagnostics state
+    let webglRendererStr = "unknown";
+    let webglVendorStr = "unknown";
+    let appliedAnisotropy = 1;
+    let maxGpuAnisotropy = 1;
+    let drawingBufW = 0;
+    let drawingBufH = 0;
+    let avgFrameMs = 0;
+    let avgHitMs = 0;
+    // signboard state
+    const signboardEl = document.getElementById("signboard");
+    const sbTextEl = document.getElementById("sb-text");
+    const sbQueueEl = document.getElementById("sb-queue");
+    const sbNextBtn = document.getElementById("sb-next");
+    let signboardTimer = null;
+    let signboardVisible = false;
     let manualOverrideUntil = 0;
     let moodHoldUntil = 0;
     let currentVrm = null;
+    let cachedBones = null;
+    let availableExpressions = [];
+    let resetExpressionList = [
+      "happy", "joy", "angry", "sad", "sorrow", "surprised", "relaxed",
+      "fun", "aa", "ih", "ou", "ee", "oh", "a", "i", "u", "e", "o",
+      "blink", "blinkLeft", "blinkRight", "blink_l", "blink_r",
+    ];
+    let availableMouthMorphs = ["aa", "oh", "ih", "ou", "ee"];
+    // Reusable scratch objects (zero per-frame heap allocations!)
+    const _tmpVecA = new THREE.Vector3();
+    const _tmpVecB = new THREE.Vector3();
+    const POSE_KEYS = [
+      "lArmX", "lArmY", "lArmZ", "rArmX", "rArmY", "rArmZ",
+      "lForeY", "lForeZ", "rForeY", "rForeZ", "rForeX",
+      "lHandX", "lHandY", "rHandX", "rHandY", "lHandZ", "rHandZ",
+      "spineX", "spineZ", "modelZ",
+    ];
+    const logQueue = [];
+    function queueLog3D(msg, forceImmediate = false) {
+      if (forceImmediate) {
+        postJSON("/log_3d", { msg });
+        return;
+      }
+      logQueue.push(msg);
+      if (logQueue.length > 20) logQueue.shift();
+    }
+    setInterval(() => {
+      if (logQueue.length > 0) {
+        const batch = logQueue.splice(0, logQueue.length);
+        postJSON("/log_3d", { items: batch });
+      }
+    }, 3000);
     let blushGroup = null;
     let blushMaterials = [];
     let starMat = null;
@@ -388,11 +827,23 @@
     let blushOpacity = 0;
     const mouse = { x: 0, y: 0 };
 
-    // Natural speech lip-sync state
+    // Alive eye-gaze & micro-saccade state
+    const lookTarget = new THREE.Object3D();
+    const gaze = { x: 0, y: 0, saccX: 0, saccY: 0, timer: 1.0 };
+    let doubleBlinkQueued = false;
+
+    // Natural speech lip-sync state (tied strictly to real audio playback + RMS envelope)
     const lip = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
     let lipTarget = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
     let lipTimer = 0;
     let lipPause = false;
+    let lipSyncActive = false;
+    let lipSyncStartAt = 0;
+    let lipOffsetMs = 0;
+    let lipEnvelope = [];
+    let lipStepMs = 50;
+    let lipDurationMs = 0;
+    let lipPreSpeechUntil = 0;
 
     // Smooth bone pose state (for fluid arm & torso animations)
     const pose = {
@@ -401,6 +852,7 @@
       lForeY: -0.18, lForeZ: -0.05,
       rForeY: 0.18,  rForeZ: 0.05,
       rForeX: 0.0,
+      lHandX: 0.0,   lHandY: 0.0,
       rHandX: 0.0,   rHandY: 0.0,
       lHandZ: 0.0,   rHandZ: 0.0,
       spineX: 0.0,   spineZ: 0.0,
@@ -418,6 +870,57 @@
     const statusPill = document.getElementById("status-pill");
     const chatEl = document.getElementById("chat");
     const inputEl = document.getElementById("text-input");
+    const isOverlayMode = new URLSearchParams(window.location.search).get("overlay") === "1";
+    const alphaParam = new URLSearchParams(window.location.search).get("alpha");
+    const isAlphaOverlay = isOverlayMode && alphaParam !== "0";
+    if (isAlphaOverlay) {
+      document.documentElement.classList.add("overlay-mode");
+      document.body.classList.add("overlay-mode");
+    } else if (isOverlayMode && alphaParam === "0") {
+      // Фолбэк без альфа-прозрачности (оставляем чистый фон комнаты, скрывая лишние панели)
+      document.body.classList.add("mini-mode");
+    }
+
+    function showSignboard(text, autoHideSec = 18, queueCount = 0) {
+      if (!signboardEl || !sbTextEl) return;
+      signboardVisible = true;
+      sbTextEl.textContent = text || "Выпрями спину!";
+      if (sbQueueEl) sbQueueEl.textContent = queueCount > 0 ? `+${queueCount} в очереди` : "";
+      signboardEl.classList.add("open");
+      if (signboardTimer) clearTimeout(signboardTimer);
+      if (autoHideSec > 0) {
+        signboardTimer = setTimeout(() => hideSignboard(), autoHideSec * 1000);
+      }
+    }
+    function hideSignboard() {
+      signboardVisible = false;
+      if (signboardEl) signboardEl.classList.remove("open");
+      if (signboardTimer) { clearTimeout(signboardTimer); signboardTimer = null; }
+    }
+    if (sbNextBtn) {
+      sbNextBtn.addEventListener("click", () => {
+        hideSignboard();
+        postJSON("/reminders", { action: "dismiss" });
+      });
+    }
+    fetch("/overlay_config", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cfg) => {
+        if (!cfg) return;
+        if (cfg.overlay?.spawn_emerge_ms) spawnEmergeDurationMs = Number(cfg.overlay.spawn_emerge_ms) || 1400;
+        if (cfg.overlay?.fps) overlayFpsCap = Math.max(15, Math.min(120, Number(cfg.overlay.fps) || 45));
+        if (cfg.overlay?.render_scale) {
+          overlayRenderScale = Math.max(0.6, Math.min(1.25, Number(cfg.overlay.render_scale) || 1.0));
+          applyOverlayScale();
+        }
+        if (cfg.overlay?.pat_throttle_ms) patThrottleMs = Math.max(20, Number(cfg.overlay.pat_throttle_ms) || 60);
+        if (cfg.overlay?.max_pat_hearts) maxPatHearts = Math.max(2, Number(cfg.overlay.max_pat_hearts) || 8);
+        if (cfg.overlay?.framing_presets) framingPresets = { ...framingPresets, ...cfg.overlay.framing_presets };
+        if (cfg.overlay?.framing_preset) framingPreset = String(cfg.overlay.framing_preset);
+        if (cachedHeadY !== null) applyFramingPreset(cachedHeadY);
+        if (cfg.overlay?.pat_zone) patConfig = { ...patConfig, ...cfg.overlay.pat_zone };
+      })
+      .catch(() => {});
     const micBtn = document.getElementById("mic-btn");
     const eyeBtn = document.getElementById("eye-btn");
     const sendBtn = document.getElementById("send-btn");
@@ -425,11 +928,31 @@
     const chatToggle = document.getElementById("chat-toggle");
     const watchToggle = document.getElementById("watch-toggle");
     const gearBtn = document.getElementById("header-gear");
+    const miniBtn = document.getElementById("header-mini");
+    const memModal = document.getElementById("memory-modal");
+    const memOpenBtn = document.getElementById("mem-open-btn");
+    const memCloseBtn = document.getElementById("mem-close");
+    const memSaveBtn = document.getElementById("mem-save");
     const customPanel = document.getElementById("custom-panel");
     const lightSlider = document.getElementById("light-slider");
     const wakeToggle = document.getElementById("wake-toggle");
+    const walkEnabled = false;
+    let walkPosX = 0;
+    let walkDir = 1;
+    let walkPhase = 0;
+    let walkYaw = 0;
+    let walkLookPauseUntil = 0;
+    let nextWalkLookPauseAt = performance.now() + 6500;
+    let walkPausedForWindow = false;
+    // Jump state machine: idle -> crouch -> air -> land -> idle
+    let jumpState = "idle";
+    let jumpTimer = 0;
+    let jumpOffsetY = 0;
+    let nextJumpAt = performance.now() + 7000 + Math.random() * 8000;
     const moodAura = document.getElementById("mood-aura");
     const touchRipple = document.getElementById("touch-ripple");
+    const animeFx = document.getElementById("anime-fx");
+    const modelSelect = document.getElementById("model-select");
     let wakeEnabled = false;
 
     let customAccentHex = 0xffffff;
@@ -442,8 +965,14 @@
 
     function applySavedCustomization() {
       try {
-        const bg = localStorage.getItem("mirel_bg") || "obsidian";
-        if (bgThemes[bg]) document.body.style.background = bgThemes[bg];
+        if (!isAlphaOverlay) {
+          const bg = localStorage.getItem("mirel_bg") || "obsidian";
+          if (bgThemes[bg]) document.body.style.background = bgThemes[bg];
+        } else {
+          document.documentElement.style.background = "transparent";
+          document.body.style.background = "transparent";
+          document.body.style.backgroundImage = "none";
+        }
         const acc = localStorage.getItem("mirel_accent");
         if (acc) customAccentHex = parseInt(acc.replace("#", ""), 16);
         const lum = parseFloat(localStorage.getItem("mirel_light") || "1.45");
@@ -455,10 +984,44 @@
     }
 
     gearBtn.addEventListener("click", () => customPanel.classList.toggle("open"));
+    miniBtn.addEventListener("click", () => document.body.classList.toggle("mini-mode"));
+
+    const splitCSV = (s) => (s || "").split(",").map((x) => x.trim()).filter(Boolean);
+    memOpenBtn.addEventListener("click", async () => {
+      customPanel.classList.remove("open");
+      try {
+        const res = await fetch("/memory", { cache: "no-store" });
+        const data = await res.json();
+        const u = data.user || {};
+        document.getElementById("mem-city").value = u.city || "";
+        document.getElementById("mem-games").value = (u.games || []).join(", ");
+        document.getElementById("mem-music").value = (u.music || []).join(", ");
+        document.getElementById("mem-hobbies").value = (u.hobbies || []).join(", ");
+        document.getElementById("mem-langs").value = (u.programming_languages || []).join(", ");
+        document.getElementById("mem-notes").value = (u.notes || []).join("\n");
+      } catch {}
+      memModal.classList.add("open");
+    });
+    memCloseBtn.addEventListener("click", () => memModal.classList.remove("open"));
+    memSaveBtn.addEventListener("click", async () => {
+      const payload = {
+        user: {
+          city: document.getElementById("mem-city").value.trim(),
+          games: splitCSV(document.getElementById("mem-games").value),
+          music: splitCSV(document.getElementById("mem-music").value),
+          hobbies: splitCSV(document.getElementById("mem-hobbies").value),
+          programming_languages: splitCSV(document.getElementById("mem-langs").value),
+          notes: document.getElementById("mem-notes").value.split("\n").map((x) => x.trim()).filter(Boolean),
+        },
+      };
+      await postJSON("/memory", payload);
+      memModal.classList.remove("open");
+      appendMsg("Система", "Память сохранена!");
+    });
     document.querySelectorAll(".theme-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const bg = btn.dataset.bg;
-        if (bgThemes[bg]) {
+        if (bgThemes[bg] && !isOverlayMode) {
           document.body.style.background = bgThemes[bg];
           try { localStorage.setItem("mirel_bg", bg); } catch {}
         }
@@ -484,14 +1047,41 @@
       try { localStorage.setItem("mirel_light", String(val)); } catch {}
     });
 
-    // ─── Three.js setup ───
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    // ─── Three.js setup (резкость, sRGB, ACESFilmic, мягкий альфа-край) ───
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, premultipliedAlpha: false, powerPreference: "high-performance" });
+    renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.04;
+    maxGpuAnisotropy = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 1;
+    appliedAnisotropy = Math.min(8, Math.max(1, maxGpuAnisotropy));
+
+    function applyOverlayScale() {
+      const baseDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      renderer.setPixelRatio(Math.min(1.85, baseDpr * overlayRenderScale));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      try {
+        const gl = renderer.getContext();
+        if (gl) {
+          drawingBufW = gl.drawingBufferWidth || renderer.domElement.width;
+          drawingBufH = gl.drawingBufferHeight || renderer.domElement.height;
+        }
+      } catch {}
+    }
+    applyOverlayScale();
     wrap.appendChild(renderer.domElement);
+    try {
+      const gl = renderer.getContext();
+      const dbgExt = gl && gl.getExtension("WEBGL_debug_renderer_info");
+      if (gl) {
+        webglVendorStr = dbgExt ? gl.getParameter(dbgExt.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR);
+        webglRendererStr = dbgExt ? gl.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      }
+    } catch {}
 
     const scene = new THREE.Scene();
+    scene.background = null;
+    scene.add(lookTarget);
 
     const camera = new THREE.PerspectiveCamera(28, window.innerWidth / window.innerHeight, 0.1, 20.0);
     camera.position.set(0.0, 1.38, 1.45);
@@ -499,20 +1089,82 @@
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(0.0, 1.18, 0.0);
     controls.enableDamping = true;
-    controls.enablePan = false;
+    controls.enablePan = true;
+    controls.enableZoom = true;
     controls.minDistance = 0.65;
-    controls.maxDistance = 3.2;
+    controls.maxDistance = 5.0;
+    // Blender-style camera: RMB = Orbit, MMB / Shift+RMB = Pan, Wheel = Zoom, R / dblclick = Reset
+    controls.mouseButtons = {
+      LEFT: null,
+      MIDDLE: THREE.MOUSE.PAN,
+      RIGHT: THREE.MOUSE.ROTATE,
+    };
     controls.update();
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
-    keyLight.position.set(1.0, 1.8, 2.0);
+    const defaultCamPos = new THREE.Vector3(0.0, 1.15, 2.18);
+    const defaultCamTarget = new THREE.Vector3(0.0, 1.12, 0);
+    function applyFramingPreset(headY) {
+      const p = framingPresets[framingPreset] || framingPresets.half_body;
+      const box = cachedModelBox;
+      const topPad = Number(p.top_pad ?? 0.08);
+      const modelTopY = box ? Math.max(box.maxY, headY + 0.22) : (headY + 0.23);
+      const topY = modelTopY + topPad;
+      const fullH = box ? Math.max(1.2, modelTopY - box.minY) : 1.56;
+      let span = Number(p.span_m || 0);
+      if (!span) {
+        span = framingPreset === "full_body" ? (fullH + topPad + 0.04) : (framingPreset === "waist_up" ? 0.80 : 1.06);
+      }
+      if (framingPreset === "full_body") {
+        span = Math.max(span, fullH + topPad + 0.04);
+      }
+      const centerY = topY - span * 0.5;
+      const tanHalfV = Math.tan(THREE.MathUtils.degToRad((camera.fov || 28) * 0.5));
+      const aspect = Math.max(0.35, (window.innerWidth || 400) / Math.max(1, window.innerHeight || 620));
+      const distV = (span * 0.5) / tanHalfV;
+      // В момент загрузки VRM стоит в T-позе, поэтому ширину ограничиваем реальным размахом плеч/бёдер
+      const shoulderW = box ? Math.max(0.42, Math.min(0.56, box.width)) : 0.52;
+      const distH = (shoulderW * 0.68) / (tanHalfV * aspect);
+      const dist = Math.max(Number(p.cam_dist || 1.6), distV, distH);
+      activeEmergeDrop = Number(p.emerge_drop ?? 0.78);
+      defaultCamTarget.set(0, centerY, 0);
+      defaultCamPos.set(0, centerY + 0.02, dist);
+      resetCamera();
+    }
+    function resetCamera() {
+      camera.position.copy(defaultCamPos);
+      controls.target.copy(defaultCamTarget);
+      controls.update();
+    }
+    renderer.domElement.addEventListener("contextmenu", (e) => e.preventDefault());
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      if (e.button === 2 && e.shiftKey) controls.mouseButtons.RIGHT = THREE.MOUSE.PAN;
+    }, true);
+    window.addEventListener("pointerup", () => {
+      controls.mouseButtons.RIGHT = THREE.MOUSE.ROTATE;
+    });
+    renderer.domElement.addEventListener("dblclick", resetCamera);
+    window.addEventListener("keydown", (e) => {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      if (e.key === "r" || e.key === "R" || e.key === "к" || e.key === "К") resetCamera();
+    });
+
+    // 3-точечный мягкий свет + лёгкий rim-light (объём для худи, волос и лица)
+    const keyLight = new THREE.DirectionalLight(0xfffaf6, 1.35);
+    keyLight.position.set(1.15, 1.95, 2.2);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.65);
-    rimLight.position.set(-1.5, 1.6, -1.2);
+    const fillLight = new THREE.DirectionalLight(0xc7d2fe, 0.58);
+    fillLight.position.set(-1.65, 1.15, 1.45);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xf9a8d4, 0.92);
+    rimLight.position.set(-1.35, 1.75, -1.5);
     scene.add(rimLight);
 
-    const ambient = new THREE.AmbientLight(0xffffff, 0.72);
+    const hemiLight = new THREE.HemisphereLight(0xfff1f2, 0x3b3b54, 0.62);
+    scene.add(hemiLight);
+
+    const ambient = new THREE.AmbientLight(0xfff1f2, 0.28);
     scene.add(ambient);
     applySavedCustomization();
 
@@ -639,13 +1291,13 @@
           transparent: true,
           opacity: 0,
           depthWrite: false,
-          depthTest: false,
+          depthTest: true,
           side: THREE.DoubleSide,
         });
         const mesh = new THREE.Mesh(geo, mat);
-        mesh.renderOrder = 999;
-        // Placed cleanly on cheeks well BELOW her eyes
-        mesh.position.set(side * 0.048, 0.018, 0.095);
+        mesh.renderOrder = 10;
+        // Placed cleanly on cheeks well BELOW her eyes (hidden naturally behind hands)
+        mesh.position.set(side * 0.048, 0.018, 0.097);
         mesh.rotation.y = side * -0.22;
         blushGroup.add(mesh);
         blushMaterials.push(mat);
@@ -653,78 +1305,273 @@
       head.add(blushGroup);
     }
 
-    // ─── Load VRM (without destructive vertex/skeleton merging so eyes render cleanly) ───
+    // ─── Load VRM dynamically (allows switching characters via Settings ⚙!) ───
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMLoaderPlugin(parser));
 
-    loader.load(
-      "../assets/mirel.vrm",
-      (gltf) => {
-        const vrm = gltf.userData.vrm;
-        vrm.scene.traverse((obj) => {
-          obj.frustumCulled = false;
-        });
+    function loadVrmModel(modelUrl) {
+      loadingEl.style.opacity = "1";
+      loadingEl.style.display = "flex";
+      loadingEl.textContent = "Загружаю 3D-модель…";
 
-        VRMUtils.rotateVRM0(vrm);
-        scene.add(vrm.scene);
-        currentVrm = vrm;
-
-        // Relax arms down naturally
-        const hum = vrm.humanoid;
-        if (hum) {
-          const lArm = hum.getNormalizedBoneNode("leftUpperArm");
-          const rArm = hum.getNormalizedBoneNode("rightUpperArm");
-          const lFore = hum.getNormalizedBoneNode("leftLowerArm");
-          const rFore = hum.getNormalizedBoneNode("rightLowerArm");
-          if (lArm) lArm.rotation.z = -1.22;
-          if (rArm) rArm.rotation.z = 1.22;
-          if (lFore) lFore.rotation.z = -0.06;
-          if (rFore) rFore.rotation.z = 0.06;
-        }
-
-        attachBlushDecals(vrm);
-        attachSignatureAccessories(vrm);
-
-        // Frame upper body above bottom chat overlay
-        const head = vrm.humanoid?.getNormalizedBoneNode("head");
-        if (head) {
-          const p = new THREE.Vector3();
-          head.getWorldPosition(p);
-          controls.target.set(0, p.y - 0.24, 0);
-          camera.position.set(0, p.y - 0.04, 1.48);
-          controls.update();
-        }
-
-        loadingEl.style.opacity = "0";
-        setTimeout(() => loadingEl.remove(), 350);
-      },
-      undefined,
-      (err) => {
-        console.error(err);
-        loadingEl.textContent = "Ошибка загрузки mirel.vrm: " + (err?.message || err);
+      if (currentVrm) {
+        scene.remove(currentVrm.scene);
+        try { VRMUtils.deepDispose(currentVrm.scene); } catch {}
+        currentVrm = null;
+        cachedBones = null;
+        blushGroup = null;
+        blushMaterials = [];
+        starMat = null;
+        starMesh = null;
+        headphonesGroup = null;
+        hpRingMats = [];
       }
-    );
+
+      loader.load(
+        modelUrl,
+        (gltf) => {
+          const vrm = gltf.userData.vrm;
+          const texSlots = [
+            "map", "normalMap", "emissiveMap", "roughnessMap", "metalnessMap",
+            "shadeMultiplyTexture", "rimMultiplyTexture", "matcapTexture", "outlineWidthMultiplyTexture",
+          ];
+          vrm.scene.traverse((obj) => {
+            obj.frustumCulled = false;
+            if (obj.isMesh && obj.material) {
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              for (const mat of mats) {
+                if (!mat) continue;
+                for (const slot of texSlots) {
+                  const tex = mat[slot];
+                  if (tex && tex.isTexture) {
+                    tex.anisotropy = appliedAnisotropy;
+                    tex.needsUpdate = true;
+                  }
+                }
+                // Аккуратное сглаживание краёв/выреза волос на прозрачном фоне
+                const nm = String(obj.name || mat.name || "").toLowerCase();
+                if (mat.alphaTest > 0 || (mat.transparent && /hair|lash|brow|strand/.test(nm))) {
+                  mat.alphaToCoverage = true;
+                  if (mat.alphaTest > 0 && mat.alphaTest < 0.35) mat.alphaTest = 0.35;
+                  mat.needsUpdate = true;
+                }
+              }
+            }
+          });
+
+          VRMUtils.rotateVRM0(vrm);
+          scene.add(vrm.scene);
+          currentVrm = vrm;
+
+          // Relax arms softly in a gentle feminine stance (no stiff T-pose!)
+          const hum = vrm.humanoid;
+          if (hum) {
+            const lArm = hum.getNormalizedBoneNode("leftUpperArm");
+            const rArm = hum.getNormalizedBoneNode("rightUpperArm");
+            const lFore = hum.getNormalizedBoneNode("leftLowerArm");
+            const rFore = hum.getNormalizedBoneNode("rightLowerArm");
+            const lHand = hum.getNormalizedBoneNode("leftHand");
+            const rHand = hum.getNormalizedBoneNode("rightHand");
+            if (lArm) { lArm.rotation.x = -0.06; lArm.rotation.y = -0.08; lArm.rotation.z = -1.28; }
+            if (rArm) { rArm.rotation.x = -0.06; rArm.rotation.y = 0.08; rArm.rotation.z = 1.28; }
+            if (lFore) { lFore.rotation.y = -0.34; lFore.rotation.z = -0.06; }
+            if (rFore) { rFore.rotation.y = 0.34; rFore.rotation.z = 0.06; }
+            if (lHand) lHand.rotation.z = 0.08;
+            if (rHand) rHand.rotation.z = -0.08;
+          }
+
+          inspectVrmExpressions(vrm, modelUrl);
+          // Cache all humanoid bone references once at load time (eliminates 30+ lookups/frame)
+          const h = vrm.humanoid;
+          if (h) {
+            const fNames = ["Index", "Middle", "Ring", "Little"];
+            cachedBones = {
+              hips: h.getNormalizedBoneNode("hips"),
+              head: h.getNormalizedBoneNode("head"),
+              spine: h.getNormalizedBoneNode("spine"),
+              chest: h.getNormalizedBoneNode("upperChest") || h.getNormalizedBoneNode("chest") || h.getNormalizedBoneNode("spine"),
+              lArm: h.getNormalizedBoneNode("leftUpperArm"),
+              rArm: h.getNormalizedBoneNode("rightUpperArm"),
+              lFore: h.getNormalizedBoneNode("leftLowerArm"),
+              rFore: h.getNormalizedBoneNode("rightLowerArm"),
+              lHand: h.getNormalizedBoneNode("leftHand"),
+              rHand: h.getNormalizedBoneNode("rightHand"),
+              lUpperLeg: h.getNormalizedBoneNode("leftUpperLeg"),
+              rUpperLeg: h.getNormalizedBoneNode("rightUpperLeg"),
+              lLowerLeg: h.getNormalizedBoneNode("leftLowerLeg"),
+              rLowerLeg: h.getNormalizedBoneNode("rightLowerLeg"),
+              lFoot: h.getNormalizedBoneNode("leftFoot"),
+              rFoot: h.getNormalizedBoneNode("rightFoot"),
+              lThumb1: h.getNormalizedBoneNode("leftThumbProximal"),
+              lThumb2: h.getNormalizedBoneNode("leftThumbDistal"),
+              rThumb1: h.getNormalizedBoneNode("rightThumbProximal"),
+              rThumb2: h.getNormalizedBoneNode("rightThumbDistal"),
+              leftFingers: fNames.map((fn) => [
+                h.getNormalizedBoneNode(`left${fn}Proximal`),
+                h.getNormalizedBoneNode(`left${fn}Intermediate`),
+                h.getNormalizedBoneNode(`left${fn}Distal`),
+              ]),
+              rightFingers: fNames.map((fn) => [
+                h.getNormalizedBoneNode(`right${fn}Proximal`),
+                h.getNormalizedBoneNode(`right${fn}Intermediate`),
+                h.getNormalizedBoneNode(`right${fn}Distal`),
+              ]),
+            };
+          }
+
+          attachBlushDecals(vrm);
+          const isMirelModel = modelUrl.toLowerCase().includes("mirel.vrm");
+          if (isMirelModel) {
+            attachSignatureAccessories(vrm);
+            titleEl.textContent = "✦ Мирель";
+          } else {
+            const niceName = modelUrl.split("/").pop().replace(/\.vrm$/i, "");
+            titleEl.textContent = `✦ ${niceName}`;
+          }
+          if (vrm.lookAt) {
+            vrm.lookAt.target = lookTarget;
+          }
+
+          // Frame character from actual 3D bounding box + head bone so crown/hair never clip
+          vrm.scene.updateMatrixWorld(true);
+          const bbox = new THREE.Box3().setFromObject(vrm.scene);
+          const head = vrm.humanoid?.getNormalizedBoneNode("head");
+          const hp = new THREE.Vector3();
+          if (head) head.getWorldPosition(hp);
+          const fallbackHeadY = head ? hp.y : (Number.isFinite(bbox.max.y) ? bbox.max.y - 0.24 : 1.38);
+          cachedModelBox = Number.isFinite(bbox.max.y) ? {
+            minY: bbox.min.y,
+            maxY: bbox.max.y,
+            width: Math.max(0.4, bbox.max.x - bbox.min.x),
+          } : null;
+          cachedHeadY = fallbackHeadY;
+          applyFramingPreset(fallbackHeadY);
+
+          loadingEl.style.opacity = "0";
+          setTimeout(() => { loadingEl.style.display = "none"; }, 350);
+
+          // Запускаем анимацию spawn_emerge (вылезание снизу экрана к floorY) без открытия рта
+          spawnEmergeActive = true;
+          spawnEmergeStartAt = performance.now();
+        },
+        undefined,
+        (err) => {
+          console.error(err);
+          loadingEl.textContent = "Ошибка загрузки VRM: " + (err?.message || err);
+        }
+      );
+    }
+
+    async function initModels() {
+      let savedUrl = "../assets/mirel.vrm";
+      try { savedUrl = localStorage.getItem("mirel_vrm_url") || savedUrl; } catch {}
+      try {
+        const res = await fetch("/models", { cache: "no-store" });
+        if (res.ok) {
+          const list = await res.json();
+          if (Array.isArray(list) && list.length > 0) {
+            modelSelect.innerHTML = "";
+            for (const m of list) {
+              const opt = document.createElement("option");
+              opt.value = m.url;
+              opt.textContent = m.name;
+              modelSelect.appendChild(opt);
+            }
+            if (!list.some((m) => m.url === savedUrl)) savedUrl = list[0].url;
+            modelSelect.value = savedUrl;
+          }
+        }
+      } catch {}
+      loadVrmModel(savedUrl);
+    }
+
+    modelSelect.addEventListener("change", () => {
+      const url = modelSelect.value;
+      try { localStorage.setItem("mirel_vrm_url", url); } catch {}
+      loadVrmModel(url);
+      const charName = url.split("/").pop().replace(/\.vrm$/i, "").toLowerCase();
+      postJSON("/character", { character: charName });
+    });
+    initModels();
+
+    const VRM0_MAP = {
+      aa: ["aa", "a"],
+      ih: ["ih", "i"],
+      ou: ["ou", "u"],
+      ee: ["ee", "e"],
+      oh: ["oh", "o"],
+      happy: ["happy", "joy"],
+      sad: ["sad", "sorrow"],
+      angry: ["angry"],
+      surprised: ["surprised", "fun"],
+      relaxed: ["relaxed"],
+      blink: ["blink"],
+      blinkLeft: ["blinkLeft", "blink_l"],
+      blinkRight: ["blinkRight", "blink_r"],
+    };
+
+    function inspectVrmExpressions(vrm, modelUrl) {
+      const names = new Set();
+      const em = vrm?.expressionManager;
+      if (em) {
+        if (em.expressionMap) Object.keys(em.expressionMap).forEach((k) => names.add(k));
+        if (Array.isArray(em.expressions)) em.expressions.forEach((e) => e?.expressionName && names.add(e.expressionName));
+      }
+      const bsp = vrm?.blendShapeProxy;
+      if (bsp) {
+        if (bsp._blendShapeGroups) Object.keys(bsp._blendShapeGroups).forEach((k) => names.add(k));
+        if (bsp.blendShapeGroupMap) bsp.blendShapeGroupMap.forEach((_, k) => names.add(k));
+      }
+      availableExpressions = Array.from(names);
+      resetExpressionList = Array.from(new Set([...resetExpressionList, ...availableExpressions]));
+      const mouthCandidates = ["aa", "oh", "ih", "ou", "ee", "a", "o", "i", "u", "e"];
+      const detectedMouth = mouthCandidates.filter((m) => availableExpressions.includes(m));
+      availableMouthMorphs = detectedMouth.length > 0 ? detectedMouth : ["aa", "oh", "ih", "ou", "ee"];
+
+      const hum = vrm?.humanoid;
+      const boneCheck = [
+        "head", "chest", "leftUpperArm", "rightUpperArm",
+        "leftLowerArm", "rightLowerArm", "leftHand", "rightHand",
+        "rightIndexProximal", "rightIndexIntermediate", "rightIndexDistal",
+      ].filter((b) => Boolean(hum?.getNormalizedBoneNode(b)));
+      const browMorphs = availableExpressions.filter((x) =>
+        /brow|angry|surprised|sad|relaxed|happy|fun|sorrow/i.test(x)
+      );
+      const summary = `VRM=${modelUrl} | Bones=${boneCheck.join(",")} | Brow/MoodMorphs=${browMorphs.join(",")} | MouthMorphs=${availableMouthMorphs.join(",")}`;
+      console.log("[Mirel 3D]", summary);
+      queueLog3D(summary, true);
+    }
 
     function setExpression(vrm, names, value) {
-      const em = vrm.expressionManager;
-      if (!em) return;
+      const em = vrm?.expressionManager;
+      const bsp = vrm?.blendShapeProxy;
+      const v = Math.max(0, Math.min(1, value));
       for (const n of names) {
-        try {
-          if (em.getExpression(n)) {
-            em.setValue(n, value);
+        const candidates = VRM0_MAP[n] || [n];
+        for (const cand of candidates) {
+          if (em) {
+            try {
+              if (em.getExpression(cand)) {
+                em.setValue(cand, v);
+              }
+            } catch {}
           }
-        } catch {}
+          if (bsp) {
+            try {
+              bsp.setValue(cand, v);
+            } catch {}
+          }
+        }
       }
     }
 
     function resetExpressions(vrm) {
-      const em = vrm.expressionManager;
-      if (!em) return;
-      for (const name of [
-        "happy", "joy", "angry", "sad", "sorrow", "surprised", "relaxed",
-        "fun", "aa", "ih", "ou", "ee", "oh", "blink", "blinkLeft", "blinkRight",
-      ]) {
-        try { em.setValue(name, 0); } catch {}
+      const em = vrm?.expressionManager;
+      const bsp = vrm?.blendShapeProxy;
+      for (let i = 0; i < resetExpressionList.length; i++) {
+        const name = resetExpressionList[i];
+        if (em) { try { em.setValue(name, 0); } catch {} }
+        if (bsp) { try { bsp.setValue(name, 0); } catch {} }
       }
     }
 
@@ -738,37 +1585,48 @@
         b.classList.toggle("active", b.dataset.state === state);
       });
 
-      // Tint rim light gently per mood
-      // Tint rim light + ambient aura gently per mood
+      // Tint rim light + ambient aura gently per mood (8 anime emotions!)
       const auraColors = {
-        blushing: "rgba(244,114,182,0.34)",
-        angry: "rgba(239,68,68,0.34)",
-        pose: "rgba(253,224,71,0.30)",
-        wink: "rgba(196,181,253,0.28)",
-        wave: "rgba(125,211,252,0.28)",
-        happy: "rgba(134,239,172,0.32)",
-        reach: "rgba(165,180,252,0.32)",
+        blushing: "rgba(244,114,182,0.36)",
+        angry: "rgba(239,68,68,0.36)",
+        surprised: "rgba(253,224,71,0.34)",
+        shock: "rgba(139,92,246,0.36)",
+        sad: "rgba(96,165,250,0.30)",
+        pout: "rgba(94,234,212,0.28)",
+        love: "rgba(251,113,133,0.42)",
+        smug: "rgba(251,191,36,0.30)",
         music: "rgba(56,189,248,0.34)",
         thinking: "rgba(253,230,138,0.22)",
         listening: "rgba(248,113,113,0.22)",
       };
       if (moodAura) {
-        if (auraColors[state]) {
+        if (!gamingSafe && auraColors[state]) {
           moodAura.style.background = `radial-gradient(circle, ${auraColors[state]} 0%, rgba(0,0,0,0) 70%)`;
           moodAura.classList.add("active");
         } else {
           moodAura.classList.remove("active");
         }
-        moodAura.classList.toggle("music-beat", state === "music" || musicPlaying);
+        moodAura.classList.toggle("music-beat", !gamingSafe && musicPlaying && (state === "music"));
+      }
+      if (state !== "music") {
+        statusPill.classList.remove("music");
+      }
+      if (animeFx) {
+        animeFx.className = ANIME_MOODS.includes(state) ? `fx-${state}` : "";
       }
 
       if (state === "blushing") rimLight.color.setHex(0xf472b6);
       else if (state === "angry") rimLight.color.setHex(0xef4444);
-      else if (state === "pose") rimLight.color.setHex(0xfde047);
+      else if (state === "surprised") rimLight.color.setHex(0xfde047);
+      else if (state === "shock") rimLight.color.setHex(0x8b5cf6);
+      else if (state === "sad") rimLight.color.setHex(0x60a5fa);
+      else if (state === "pout") rimLight.color.setHex(0x5eead4);
+      else if (state === "love") rimLight.color.setHex(0xfb7185);
+      else if (state === "smug") rimLight.color.setHex(0xfbbf24);
       else if (state === "music") rimLight.color.setHex(0x38bdf8);
       else if (state === "thinking") rimLight.color.setHex(0xfde68a);
       else if (state === "listening") rimLight.color.setHex(0xf87171);
-      else rimLight.color.setHex(0x93c5fd);
+      else rimLight.color.setHex(0xf9a8d4);
     }
 
     // Manual button click holds emotion for 6 seconds so backend polling doesn't overwrite it!
@@ -834,20 +1692,22 @@
       postJSON("/screen", { with_audio: true });
     });
 
-    micBtn.addEventListener("click", () => {
-      manualOverrideUntil = 0;
-      if (!recording) {
-        recording = true;
-        micBtn.textContent = "■";
-        micBtn.classList.add("recording");
-        postJSON("/mic_start");
-      } else {
-        recording = false;
-        micBtn.textContent = "🎙";
-        micBtn.classList.remove("recording");
-        postJSON("/mic_stop");
-      }
-    });
+    if (micBtn) {
+      micBtn.addEventListener("click", () => {
+        manualOverrideUntil = 0;
+        if (!recording) {
+          recording = true;
+          micBtn.textContent = "■";
+          micBtn.classList.add("recording");
+          postJSON("/mic_start");
+        } else {
+          recording = false;
+          micBtn.textContent = "🎙";
+          micBtn.classList.remove("recording");
+          postJSON("/mic_stop");
+        }
+      });
+    }
 
     voiceToggle.addEventListener("click", () => {
       voiceEnabled = !voiceEnabled;
@@ -860,15 +1720,20 @@
       chatToggle.classList.toggle("active", open);
     });
 
-    watchToggle.addEventListener("click", () => {
-      watchEnabled = !watchEnabled;
-      watchToggle.textContent = watchEnabled ? "📡 Демка: ВКЛ" : "📡 Демка: ВЫКЛ";
-      watchToggle.classList.toggle("active", watchEnabled);
-      postJSON("/watch_toggle", { enabled: watchEnabled });
-    });
+    if (watchToggle) {
+      watchToggle.addEventListener("click", () => {
+        watchEnabled = !watchEnabled;
+        watchToggle.textContent = watchEnabled ? "📡 Демка: ВКЛ" : "📡 Демка: ВЫКЛ";
+        watchToggle.classList.toggle("active", watchEnabled);
+        postJSON("/watch_toggle", { enabled: watchEnabled });
+      });
+    }
 
-    // Poll backend events from mirel_3d.py
+    // Poll backend events from mirel_3d.py (guarded against overlapping requests)
+    let eventsFetching = false;
     setInterval(async () => {
+      if (eventsFetching) return;
+      eventsFetching = true;
       try {
         const res = await fetch("/events", { cache: "no-store" });
         if (!res.ok) return;
@@ -878,26 +1743,111 @@
             const name = ev.name || "Мирель";
             titleEl.textContent = `✦ ${name}`;
             document.title = `${name} 3D`;
+          } else if (ev.event === "set_model" && ev.url) {
+            try { localStorage.setItem("mirel_vrm_url", ev.url); } catch {}
+            if (modelSelect) modelSelect.value = ev.url;
+            if (typeof loadVRM === "function") loadVRM(ev.url);
           } else if (ev.event === "mode") {
             modePill.textContent = ev.label || "Local";
+            gamingSafe = String(ev.label || "").toLowerCase().includes("игра");
+            document.body.classList.toggle("gaming-safe", gamingSafe);
           } else if (ev.event === "msg") {
             appendMsg(ev.sender || "Мирель", ev.text || "", ev.meta);
+            if (ev.sender && ev.sender !== "Ты" && ev.text) {
+              const subEl = document.getElementById("subtitle-toast");
+              if (subEl) {
+                subEl.textContent = String(ev.text).slice(0, 180);
+                subEl.classList.add("open");
+                clearTimeout(window.__mirelSubTimer);
+                window.__mirelSubTimer = setTimeout(() => subEl.classList.remove("open"), 5500);
+              }
+            }
           } else if (ev.event === "music") {
-            musicPlaying = Boolean(ev.playing);
-            if (Date.now() > manualOverrideUntil && Date.now() > moodHoldUntil && currentState !== "speaking" && currentState !== "listening" && currentState !== "thinking") {
-              applyStateUI(musicPlaying ? "music" : "idle");
+            const nextMusicActive = Boolean("music_active" in ev ? ev.music_active : ev.playing);
+            const wasMusicActive = musicPlaying;
+            musicPlaying = nextMusicActive;
+            const rawBeat = Number(ev.beat_energy);
+            musicBeatEnergy = nextMusicActive && Number.isFinite(rawBeat) ? Math.max(0, Math.min(1, rawBeat)) : (nextMusicActive ? 0.35 : 0);
+            if ("gaming_safe" in ev) {
+              gamingSafe = Boolean(ev.gaming_safe);
+              document.body.classList.toggle("gaming-safe", gamingSafe);
+            }
+            if (nextMusicActive) {
+              lastMusicActiveAt = Date.now();
+              if (Date.now() > manualOverrideUntil && Date.now() > moodHoldUntil && currentState !== "speaking" && currentState !== "listening" && currentState !== "thinking") {
+                applyStateUI("music");
+              }
+            } else {
+              lastMusicActiveAt = 0;
+              smoothBeatEnergy = 0;
+              if (moodAura) moodAura.classList.remove("music-beat");
+              if (currentState === "music" || statusPill.classList.contains("music")) {
+                applyStateUI("idle");
+                queueLog3D("music_ui_reset: playing=false -> idle (badge cleared)");
+              } else if (wasMusicActive) {
+                queueLog3D("music_ui_reset: playing=false (background state cleared)");
+              }
             }
           } else if (ev.event === "mood") {
-            if (["blushing", "angry", "pose", "wink", "wave", "happy", "yawn", "reach"].includes(ev.mood)) {
+            if (ANIME_MOODS.includes(ev.mood)) {
               heldMood = ev.mood;
-              const dur = ev.mood === "pose" ? 10000 : (ev.mood === "wink" ? 2600 : (ev.mood === "reach" ? 5500 : (ev.mood === "wave" || ev.mood === "happy" || ev.mood === "yawn" ? 3800 : 8000)));
-              moodHoldUntil = Date.now() + dur;
+              if (ev.mood === "wave") {
+                waveStartAt = performance.now();
+                moodHoldUntil = Date.now() + 3400;
+              } else if (ev.mood === "flinch") {
+                moodHoldUntil = Date.now() + 1800;
+              } else if (["cover_eyes", "peek", "panic_shake"].includes(ev.mood)) {
+                moodHoldUntil = Date.now() + 4800;
+              } else {
+                moodHoldUntil = Date.now() + 7500;
+              }
               manualOverrideUntil = 0;
               applyStateUI(ev.mood);
+            }
+          } else if (ev.event === "fear") {
+            fearLevel = Number(ev.level || 0);
+            if (ev.state === "calm" || fearLevel < 0.15) {
+              fearLevel = 0;
+              if (["cover_eyes", "flinch", "peek", "panic_shake"].includes(heldMood)) {
+                heldMood = null;
+                moodHoldUntil = 0;
+                if (currentState !== "speaking" && currentState !== "listening" && currentState !== "thinking") {
+                  applyStateUI(musicPlaying ? "music" : "idle");
+                }
+              }
+            } else if (ANIME_MOODS.includes(ev.state)) {
+              heldMood = ev.state;
+              moodHoldUntil = Date.now() + (ev.state === "flinch" ? 1800 : 4800);
+              applyStateUI(ev.state);
+            }
+          } else if (ev.event === "lip_sync") {
+            if (ev.active) {
+              lipSyncActive = true;
+              lipSyncStartAt = performance.now();
+              lipOffsetMs = Number(ev.offset_ms || 0);
+              lipEnvelope = Array.isArray(ev.envelope) ? ev.envelope : [];
+              lipStepMs = Number(ev.step_ms || 50);
+              lipDurationMs = Number(ev.duration_ms || 0);
+              lipTimer = 0;
+              lipPause = false;
+            } else {
+              lipSyncActive = false;
+              lipEnvelope = [];
+              lipTarget = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
+              if (ev.immediate) {
+                // Мгновенное закрытие рта при barge-in / обрыве
+                lip.aa = 0; lip.ih = 0; lip.ou = 0; lip.ee = 0; lip.oh = 0;
+              }
             }
           } else if (ev.event === "status") {
             if (Date.now() > manualOverrideUntil) {
               const kind = ev.kind || "idle";
+              if (kind === "preparing") {
+                lipPreSpeechUntil = performance.now() + 140;
+                currentState = "preparing";
+                statusPill.textContent = ev.text || "Говорю…";
+                continue;
+              }
               if (kind === "idle" && Date.now() < moodHoldUntil && heldMood) {
                 applyStateUI(heldMood);
                 continue;
@@ -912,40 +1862,712 @@
             }
           } else if (ev.event === "mic") {
             recording = Boolean(ev.active);
-            micBtn.textContent = recording ? "■" : "🎙";
-            micBtn.classList.toggle("recording", recording);
+            if (micBtn) {
+              micBtn.textContent = recording ? "■" : "🎙";
+              micBtn.classList.toggle("recording", recording);
+            }
           } else if (ev.event === "wake") {
             wakeEnabled = Boolean(ev.enabled);
             wakeToggle.textContent = wakeEnabled ? "🗣 Отклик «Мирель»: ВКЛ" : "🗣 Отклик «Мирель»: ВЫКЛ";
             wakeToggle.style.color = wakeEnabled ? "#38bdf8" : "#d4d4d8";
           } else if (ev.event === "watch") {
             watchEnabled = Boolean(ev.enabled);
-            watchToggle.textContent = watchEnabled ? "📡 Демка: ВКЛ" : "📡 Демка: ВЫКЛ";
-            watchToggle.classList.toggle("active", watchEnabled);
+            if (watchToggle) {
+              watchToggle.textContent = watchEnabled ? "📡 Демка: ВКЛ" : "📡 Демка: ВЫКЛ";
+              watchToggle.classList.toggle("active", watchEnabled);
+            }
+          } else if (ev.event === "spawn_emerge") {
+            spawnEmergeDurationMs = Number(ev.duration_ms || 1400) || 1400;
+            spawnEmergeActive = true;
+            spawnEmergeStartAt = performance.now();
+          } else if (ev.event === "signboard") {
+            if (ev.visible === false) hideSignboard();
+            else showSignboard(ev.text || "Выпрями спину!", Number(ev.auto_hide_sec || 18), 0);
+          } else if (ev.event === "reminders_state") {
+            const st = ev.state || {};
+            if (st.active && st.signboard?.enabled !== false) {
+              showSignboard(st.active.text, Number(st.signboard?.auto_hide_sec || 18), Number(st.queue_count || 0));
+            } else if (!st.active) {
+              if (sbQueueEl) sbQueueEl.textContent = "";
+            }
           } else if (ev.event === "quit") {
             window.close();
           }
         }
-      } catch {}
-    }, 180);
+      } catch {} finally {
+        eventsFetching = false;
+      }
+    }, 100);
 
     window.addEventListener("mousemove", (e) => {
+      const now = performance.now();
+      if (now - lastMouseMoveAt < 45) return;
+      lastMouseMoveAt = now;
       mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
       mouse.y = (e.clientY / window.innerHeight) * 2 - 1;
+    });
+
+    // Interactive headpat / poke reactions on click (ignores orbit drags!)
+    const raycaster = new THREE.Raycaster();
+    let downPos = null;
+    let pokeCount = 0;
+    let lastReactAt = 0;
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      downPos = { x: e.clientX, y: e.clientY };
+    });
+    renderer.domElement.addEventListener("pointerup", (e) => {
+      if (!downPos || !currentVrm) return;
+      const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+      downPos = null;
+      if (dist > 6) return; // was dragging camera
+      if (Date.now() - lastReactAt < 1800) return;
+
+      const ndc = new THREE.Vector2(
+        (e.clientX / window.innerWidth) * 2 - 1,
+        -(e.clientY / window.innerHeight) * 2 + 1
+      );
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObject(currentVrm.scene, true);
+      if (!hits.length) return;
+
+      lastReactAt = Date.now();
+      const headBone = currentVrm.humanoid?.getNormalizedBoneNode("head");
+      const headY = headBone ? headBone.getWorldPosition(new THREE.Vector3()).y : 1.38;
+      const hitY = hits[0].point.y;
+
+      if (hitY > headY + 0.04) {
+        pokeCount = 0;
+        applyStateUI("love");
+        moodHoldUntil = Date.now() + 4500;
+        postJSON("/react", { kind: "pat" });
+      } else {
+        pokeCount = (pokeCount % 3) + 1;
+        const m = pokeCount === 1 ? "surprised" : (pokeCount === 2 ? "pout" : "angry");
+        applyStateUI(m);
+        moodHoldUntil = Date.now() + 4500;
+        postJSON("/react", { kind: `poke${pokeCount}` });
+      }
+    });
+
+    function spawnHeartParticle(x, y) {
+      if (activePatHearts >= maxPatHearts) return;
+      activePatHearts++;
+      const el = document.createElement("div");
+      el.className = "pat-heart";
+      el.textContent = Math.random() < 0.5 ? "💖" : "💗";
+      el.style.left = `${x + (Math.random() - 0.5) * 26}px`;
+      el.style.top = `${y + (Math.random() - 0.5) * 14}px`;
+      document.body.appendChild(el);
+      setTimeout(() => {
+        el.remove();
+        activePatHearts = Math.max(0, activePatHearts - 1);
+      }, 950);
+    }
+
+    // Детектор поглаживания курсором через лёгкую 2D-проекцию кости головы (O(1), без тяжёлого raycast!)
+    const _patHeadPos = new THREE.Vector3();
+    renderer.domElement.addEventListener("pointermove", (e) => {
+      if (!patConfig.enabled || !currentVrm || spawnEmergeActive || gamingSafe) return;
+      if (downPos) return;
+      const now = performance.now();
+      if (now - lastPatMoveAt < patThrottleMs) return;
+      lastPatMoveAt = now;
+
+      const headBone = cachedBones?.head || currentVrm.humanoid?.getNormalizedBoneNode("head");
+      if (!headBone) return;
+      headBone.getWorldPosition(_patHeadPos);
+      _patHeadPos.project(camera);
+      const sf = getUiScaleFactor();
+      const hx = (_patHeadPos.x * 0.5 + 0.5) * window.innerWidth;
+      const hy = (-_patHeadPos.y * 0.5 + 0.5) * window.innerHeight;
+      if (Math.abs(e.clientX - hx) > 78 * sf || e.clientY > hy + 18 * sf || e.clientY < hy - 115 * sf) {
+        patLastPos = null;
+        return;
+      }
+      if (!patLastPos) {
+        patLastPos = { x: e.clientX, y: e.clientY };
+        return;
+      }
+      const stepDist = Math.hypot(e.clientX - patLastPos.x, e.clientY - patLastPos.y);
+      patLastPos = { x: e.clientX, y: e.clientY };
+      patRubDist += stepDist;
+      const thresh = Number(patConfig.rub_threshold_px ?? 58) * sf;
+      if (patRubDist >= thresh) {
+        patRubDist = 0;
+        patActive = true;
+        patUntil = now + 2200;
+        if (now - patLastBurstAt > 280) {
+          patLastBurstAt = now;
+          spawnHeartParticle(e.clientX, e.clientY);
+          if (!lipSyncActive && !["cover_eyes", "flinch", "peek", "panic_shake"].includes(currentState)) {
+            applyStateUI("blushing");
+            moodHoldUntil = Date.now() + 2600;
+          }
+          postJSON("/react", { kind: "head_pat" });
+        }
+      }
+    });
+
+    // O(1) click-through hit test для PyQt6 оверлея без пересечения тысяч полигонов VRM
+    const _hitProjA = new THREE.Vector3();
+    const _hitProjB = new THREE.Vector3();
+    function _pointInRect(rect, x, y) {
+      return rect && rect.width > 0 && rect.height > 0 && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+    }
+    window.__mirelHitTest = (clientX, clientY) => {
+      const t0 = performance.now();
+      let hit = false;
+      const el = document.elementFromPoint(clientX, clientY);
+      const panelIds = ["#header", "#bottom-panel", "#custom-panel", "#memory-modal", "#signboard"];
+      const bottomRect = document.getElementById("bottom-panel")?.getBoundingClientRect();
+      const headerRect = document.getElementById("header")?.getBoundingClientRect();
+      const overPanelRect = _pointInRect(bottomRect, clientX, clientY) || _pointInRect(headerRect, clientX, clientY);
+      document.body.classList.toggle("panel-hover", Boolean(overPanelRect));
+      if (document.activeElement && document.activeElement.id === "text-input") {
+        hit = true;
+      } else if (overPanelRect) {
+        hit = true;
+      } else if (el && panelIds.some((sel) => el.closest(sel))) {
+        hit = true;
+      } else if (currentVrm) {
+        const headBone = cachedBones?.head;
+        const hipsBone = cachedBones?.hips;
+        if (headBone) {
+          const sf = getUiScaleFactor();
+          headBone.getWorldPosition(_hitProjA);
+          _hitProjA.project(camera);
+          const hx = (_hitProjA.x * 0.5 + 0.5) * window.innerWidth;
+          const hy = (-_hitProjA.y * 0.5 + 0.5) * window.innerHeight;
+          const topY = hy - 115 * sf;
+          let botY = hy + 340 * sf;
+          if (hipsBone) {
+            hipsBone.getWorldPosition(_hitProjB);
+            _hitProjB.project(camera);
+            botY = Math.max(hy + 120 * sf, (-_hitProjB.y * 0.5 + 0.5) * window.innerHeight + 210 * sf);
+          }
+          hit = Math.abs(clientX - hx) <= 105 * sf && clientY >= topY && clientY <= botY;
+        }
+      }
+      const hMs = performance.now() - t0;
+      avgHitMs = avgHitMs ? (avgHitMs * 0.8 + hMs * 0.2) : hMs;
+      return hit;
+    };
+    window.__mirelPerfDiag = () => ({
+      vendor: webglVendorStr,
+      renderer: webglRendererStr,
+      dpr: window.devicePixelRatio || 1,
+      renderScale: overlayRenderScale,
+      canvasW: renderer.domElement.clientWidth || window.innerWidth,
+      canvasH: renderer.domElement.clientHeight || window.innerHeight,
+      drawingW: drawingBufW || renderer.domElement.width,
+      drawingH: drawingBufH || renderer.domElement.height,
+      toneMapping: "ACESFilmicToneMapping",
+      colorSpace: renderer.outputColorSpace,
+      anisotropy: appliedAnisotropy,
+      maxGpuAnisotropy,
+      avgFrameMs: Number(avgFrameMs.toFixed(2)),
+      avgHitMs: Number(avgHitMs.toFixed(3)),
+      fpsCap: overlayFpsCap,
+    });
+    window.__mirelTriggerJump = () => false;
+    window.__mirelWalkState = () => ({
+      paused: Boolean(walkPausedForWindow),
+      gamingSafe: Boolean(gamingSafe),
     });
 
     window.addEventListener("resize", () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      applyOverlayScale();
+      if (cachedHeadY !== null) applyFramingPreset(cachedHeadY);
     });
 
-    // ─── Animation loop ───
+    // ─── Layered Animation System (Pose / Breathing / Fingers / Mood / Lip-Sync / Gaze+Blink) ───
+    function computePoseTarget(t, m, state) {
+      // Soft relaxed feminine stance (no stiff T-pose or wooden elbows)
+      const target = {
+        lArmX: -0.06,
+        lArmY: -0.08,
+        lArmZ: -1.28,
+        rArmX: -0.06,
+        rArmY: 0.08,
+        rArmZ: 1.28,
+        lForeY: -0.34,
+        lForeZ: -0.06,
+        rForeY: 0.34,
+        rForeZ: 0.06,
+        rForeX: 0.0,
+        lHandX: 0.0,
+        lHandY: 0.0,
+        rHandX: 0.0,
+        rHandY: 0.0,
+        lHandZ: 0.08,
+        rHandZ: -0.08,
+        spineX: 0.015,
+        spineZ: 0.0,
+        modelZ: 0.0,
+      };
+
+      if (m.wave) {
+        // gesture_override: clean friendly wave (3-4 wrist/forearm waves, NO torso rocking!)
+        const wElapsed = Math.max(0, (performance.now() - waveStartAt) / 1000.0);
+        const wSwing = Math.sin(wElapsed * 7.8);
+        target.rArmX = -1.04;
+        target.rArmY = 0.12;
+        target.rArmZ = 0.62;
+        target.rForeY = 1.48;
+        target.rForeZ = 0.08 + wSwing * 0.22;
+        target.rHandZ = wSwing * 0.28;
+        target.spineX = 0.0;
+        target.spineZ = -0.02;
+      } else if (m.cover_eyes) {
+        const shiver = Math.sin(t * 18.0) * 0.014;
+        target.lArmX = -1.16 + shiver; target.lArmY = -0.18; target.lArmZ = -0.88;
+        target.lForeY = -1.62; target.lForeZ = -0.12; target.lHandX = 0.14; target.lHandZ = 0.12;
+        target.rArmX = -1.16 - shiver; target.rArmY = 0.18; target.rArmZ = 0.88;
+        target.rForeY = 1.62; target.rForeZ = 0.12; target.rHandX = 0.14; target.rHandZ = -0.12;
+        target.spineX = 0.12; target.spineZ = shiver;
+        target.modelZ = -0.08;
+      } else if (m.flinch) {
+        const recoil = Math.sin(t * 24.0) * 0.02;
+        target.lArmX = -0.92 + recoil; target.lArmY = -0.26; target.lArmZ = -0.78;
+        target.lForeY = -1.48; target.lForeZ = -0.08;
+        target.rArmX = -0.92 - recoil; target.rArmY = 0.26; target.rArmZ = 0.78;
+        target.rForeY = 1.48; target.rForeZ = 0.08;
+        target.spineX = -0.08; target.spineZ = recoil;
+        target.modelZ = -0.16;
+      } else if (m.peek) {
+        const jitter = Math.sin(t * 10.0) * 0.01;
+        target.lArmX = -1.12; target.lArmY = -0.22; target.lArmZ = -0.90;
+        target.lForeY = -1.58; target.lForeZ = -0.08;
+        // Right hand lowered slightly so she peeks through her fingers
+        target.rArmX = -0.98 + jitter; target.rArmY = 0.24; target.rArmZ = 0.96;
+        target.rForeY = 1.38; target.rForeZ = 0.12;
+        target.spineX = 0.08; target.spineZ = -0.04;
+        target.modelZ = -0.06;
+      } else if (m.panic_shake) {
+        const tr = Math.sin(t * 32.0) * 0.028;
+        target.lArmX = -1.04 + tr; target.lArmY = -0.32; target.lArmZ = -0.86;
+        target.lForeY = -1.55; target.lForeZ = -0.10 + tr;
+        target.rArmX = -1.04 - tr; target.rArmY = 0.32; target.rArmZ = 0.86;
+        target.rForeY = 1.55; target.rForeZ = 0.10 - tr;
+        target.spineX = 0.11; target.spineZ = tr * 1.1;
+        target.modelZ = -0.12;
+      } else if (m.blushing) {
+        const wiggle = Math.sin(t * 4.2) * 0.025;
+        target.lArmX = -1.06 + wiggle; target.lArmY = -0.24; target.lArmZ = -0.94;
+        target.lForeY = -1.42; target.lForeZ = -0.06;
+        target.lHandX = 0.06; target.lHandY = -0.18; target.lHandZ = 0.14;
+        target.rArmX = -1.06 - wiggle; target.rArmY = 0.24; target.rArmZ = 0.94;
+        target.rForeY = 1.42; target.rForeZ = 0.06;
+        target.rHandX = 0.06; target.rHandY = 0.18; target.rHandZ = -0.14;
+        target.spineX = 0.05; target.spineZ = Math.sin(t * 2.4) * 0.025;
+      } else if (m.angry) {
+        const shake = Math.sin(t * 14.0) * 0.018;
+        target.lArmX = -0.85; target.lArmY = -0.18; target.lArmZ = -0.82;
+        target.lForeY = -1.55; target.lForeZ = -0.08 + shake;
+        target.rArmX = -0.28; target.rArmY = 0.15; target.rArmZ = 1.06; target.rForeY = 0.95;
+        target.spineX = 0.04; target.spineZ = -0.03 + shake;
+      } else if (m.surprised) {
+        const jolt = Math.sin(t * 3.0) * 0.02;
+        target.lArmX = -0.78 + jolt; target.lArmY = -0.05; target.lArmZ = -0.68;
+        target.lForeY = -1.35; target.lForeZ = -0.12; target.lHandZ = -0.14;
+        target.rArmX = -0.78 - jolt; target.rArmY = 0.05; target.rArmZ = 0.68;
+        target.rForeY = 1.35; target.rForeZ = 0.12; target.rHandZ = 0.14;
+        target.spineX = -0.045;
+      } else if (m.shock) {
+        const tremb = Math.sin(t * 28.0) * 0.018;
+        target.lArmX = -0.68 + tremb; target.lArmY = -0.35; target.lArmZ = -1.04;
+        target.lForeY = -1.38; target.lForeZ = -0.06;
+        target.rArmX = -0.68 - tremb; target.rArmY = 0.35; target.rArmZ = 1.04;
+        target.rForeY = 1.38; target.rForeZ = 0.06;
+        target.spineX = -0.06; target.spineZ = tremb;
+      } else if (m.sad) {
+        target.rArmX = -1.02; target.rArmY = 0.36; target.rArmZ = 0.96;
+        target.rForeY = 1.56; target.rForeZ = 0.08 + Math.sin(t * 2.5) * 0.04; target.rHandZ = -0.12;
+        target.lArmX = -0.08; target.lArmY = -0.08; target.lArmZ = -1.26; target.lForeY = -0.34;
+        target.spineX = 0.07; target.spineZ = -0.03;
+      } else if (m.pout) {
+        target.lArmX = -0.52; target.lArmY = -0.62; target.lArmZ = -1.08;
+        target.lForeY = -1.55; target.lForeZ = 0.05;
+        target.rArmX = -0.56; target.rArmY = 0.62; target.rArmZ = 1.08;
+        target.rForeY = 1.55; target.rForeZ = -0.05;
+        target.spineX = 0.03; target.spineZ = 0.04;
+      } else if (m.love) {
+        target.lArmX = -0.88; target.lArmY = -0.44; target.lArmZ = -1.04;
+        target.lForeY = -1.52; target.lForeZ = -0.05; target.lHandZ = 0.12;
+        target.rArmX = -0.88; target.rArmY = 0.44; target.rArmZ = 1.04;
+        target.rForeY = 1.52; target.rForeZ = 0.05; target.rHandZ = -0.12;
+        target.spineX = 0.04; target.spineZ = Math.sin(t * 2.1) * 0.032;
+      } else if (m.smug) {
+        target.rArmX = -0.96; target.rArmY = 0.46; target.rArmZ = 1.04;
+        target.rForeY = 1.66; target.rForeZ = 0.08; target.rHandZ = 0.12;
+        target.lArmX = -0.12; target.lArmY = -0.18; target.lArmZ = -1.18; target.lForeY = -0.52;
+        target.spineX = -0.02; target.spineZ = -0.045;
+      } else if (state === "thinking") {
+        const ponder = Math.sin(t * 2.1) * 0.03;
+        target.rArmX = -0.92 + ponder; target.rArmY = 0.52; target.rArmZ = 1.06;
+        target.rForeY = 1.68 + ponder; target.rForeZ = 0.08; target.rHandZ = 0.12;
+        target.lArmX = -0.18; target.lArmY = -0.25; target.lArmZ = -1.24; target.lForeY = -0.65;
+        target.spineZ = -0.025;
+      } else if (state === "speaking") {
+        const g1 = Math.sin(t * 3.1);
+        const g2 = Math.cos(t * 2.3);
+        target.rArmX = -0.34 + g1 * 0.07; target.rArmY = 0.34; target.rArmZ = 1.18 + g2 * 0.035;
+        target.rForeY = 1.05 + g1 * 0.14; target.rForeZ = 0.06; target.rHandZ = g1 * 0.08;
+        target.lArmX = -0.22 - g2 * 0.05; target.lArmY = -0.26; target.lArmZ = -1.20 - g1 * 0.03;
+        target.lForeY = -0.74 - g2 * 0.10; target.lForeZ = -0.04; target.lHandZ = -g2 * 0.06;
+      } else if (state === "listening") {
+        target.lArmX = -0.20; target.lArmY = -0.32; target.lArmZ = -1.24; target.lForeY = -0.68;
+        target.rArmX = -0.20; target.rArmY = 0.32; target.rArmZ = 1.24; target.rForeY = 0.68;
+        target.spineX = 0.04;
+      } else if (state === "music") {
+        const beat = Math.sin(t * 4.2);
+        const amp = gamingSafe ? 0.5 : (0.7 + smoothBeatEnergy * 0.8);
+        target.lArmX = -0.22 + beat * 0.06 * amp; target.lArmY = -0.24; target.lArmZ = -1.20 - beat * 0.045 * amp;
+        target.lForeY = -0.82 + Math.cos(t * 4.2) * 0.14 * amp;
+        target.rArmX = -0.22 - beat * 0.06 * amp; target.rArmY = 0.24; target.rArmZ = 1.20 + beat * 0.045 * amp;
+        target.rForeY = 0.82 - Math.cos(t * 4.2) * 0.14 * amp;
+        target.spineZ = beat * 0.036 * amp;
+        target.spineX = Math.sin(t * 8.4) * 0.018 * amp;
+      } else if (signboardVisible) {
+        // Оверлей-плакат привязан к позе: обе руки мягко поддерживают табличку перед собой
+        target.lArmX = -0.48; target.lArmY = -0.28; target.lArmZ = -1.08;
+        target.lForeY = -1.18; target.lForeZ = -0.06;
+        target.rArmX = -0.48; target.rArmY = 0.28; target.rArmZ = 1.08;
+        target.rForeY = 1.18; target.rForeZ = 0.06;
+        target.spineX = 0.02;
+      } else if (!gamingSafe && state === "idle" && (new Date().getHours() >= 23 || new Date().getHours() < 5)) {
+        // Поздней ночью в спокойном режиме раз в ~50с лёгкое потягивание
+        const cycle = t % 52.0;
+        if (cycle < 3.4) {
+          const k = Math.sin((cycle / 3.4) * Math.PI);
+          target.lArmX = -0.06 - k * 0.55; target.lArmZ = -1.28 + k * 0.35;
+          target.rArmX = -0.06 - k * 0.55; target.rArmZ = 1.28 - k * 0.35;
+          target.spineX = 0.015 - k * 0.06;
+        }
+      }
+      return target;
+    }
+
+    function applyBreathingLayer(t, target, gestureOverride) {
+      if (gestureOverride) {
+        // During wave, keep torso & right arm steady so breathing doesn't rock torso or fight the wave
+        return;
+      }
+      // Gentle living chest & shoulder breathing layered cleanly over any posture
+      const breath = Math.sin(t * 1.7);
+      const sway = Math.sin(t * 0.85);
+      target.spineX += breath * 0.014;
+      target.spineZ += sway * 0.018;
+      target.lArmZ -= breath * 0.018;
+      target.rArmZ += breath * 0.018;
+      target.lArmX += Math.sin(t * 1.1) * 0.016;
+      target.rArmX -= Math.sin(t * 1.1) * 0.016;
+    }
+
+    function applyFingerMotoricsLayer(t, dt, cb, m, state) {
+      if (!cb) return;
+      // Staggered spring-damping across phalanges (proximal -> intermediate -> distal) for natural finger wave
+      const damp1 = 1 - Math.exp(-11.5 * dt);
+      const damp2 = 1 - Math.exp(-9.5 * dt);
+      const damp3 = 1 - Math.exp(-8.0 * dt);
+      const setFingerChain = (chain, sign, targetZ, spreadY, phaseIdx) => {
+        const asyncNoise = Math.sin(t * 2.1 + phaseIdx * 0.9) * 0.02;
+        const b1 = chain[0], b2 = chain[1], b3 = chain[2];
+        if (b1) {
+          b1.rotation.z += (sign * (targetZ + asyncNoise) - b1.rotation.z) * damp1;
+          b1.rotation.y += (spreadY - b1.rotation.y) * damp1;
+        }
+        if (b2) b2.rotation.z += (sign * (targetZ * 0.92 - asyncNoise * 0.5) - b2.rotation.z) * damp2;
+        if (b3) b3.rotation.z += (sign * targetZ * 0.55 - b3.rotation.z) * damp3;
+      };
+
+      for (let i = 0; i < 4; i++) {
+        const wave = Math.sin(t * 1.65 + i * 0.65) * 0.04;
+        let lCurl = 0.18 + i * 0.08 + wave;
+        let rCurl = 0.18 + i * 0.08 + Math.sin(t * 1.65 + i * 0.65 + 0.9) * 0.04;
+        let rSpread = 0.0;
+        let lSpread = 0.0;
+
+        if (m.wave) {
+          rCurl = 0.06 + Math.sin(t * 6.5 + i * 0.45) * 0.05;
+          rSpread = (i - 1.5) * 0.06;
+        } else if (m.surprised) {
+          rCurl = 0.02; lCurl = 0.02;
+          rSpread = (i - 1.5) * 0.09; lSpread = (i - 1.5) * -0.09;
+        } else if (m.blushing) {
+          const fidget = Math.sin(t * 3.4 + i * 0.85) * 0.075;
+          lCurl = 0.24 + i * 0.05 + fidget; rCurl = 0.24 + i * 0.05 - fidget;
+          lSpread = (i - 1.5) * -0.025; rSpread = (i - 1.5) * 0.025;
+        } else if (m.angry) {
+          lCurl = 1.38; rCurl = 0.58 + i * 0.05;
+        } else if (m.shock) {
+          const tr = Math.sin(t * 24 + i) * 0.04;
+          lCurl = 0.14 + tr; rCurl = 0.14 - tr;
+          lSpread = (i - 1.5) * -0.06; rSpread = (i - 1.5) * 0.06;
+        } else if (m.sad) {
+          rCurl = 0.65 + i * 0.05; lCurl = 0.26 + i * 0.08 + wave;
+        } else if (m.pout) {
+          lCurl = 0.68; rCurl = 0.68;
+        } else if (m.love) {
+          lCurl = 0.42 + i * 0.04; rCurl = 0.42 + i * 0.04;
+        } else if (m.smug) {
+          rCurl = i === 0 ? 0.02 : 1.28; lCurl = 0.24 + i * 0.07 + wave;
+        } else if (state === "thinking") {
+          rCurl = i === 0 ? 0.14 : (0.38 + i * 0.06 + wave); lCurl = 0.26 + i * 0.07 + wave;
+        } else if (state === "speaking") {
+          const flex = (Math.sin(t * 3.2 + i * 0.55) * 0.5 + 0.5) * 0.20;
+          rCurl = 0.12 + i * 0.05 + flex; lCurl = 0.14 + i * 0.06 + (0.18 - flex * 0.7);
+        } else if (state === "music") {
+          const tap = Math.sin(t * 7.6 + i * 0.7) * 0.09;
+          lCurl = 0.24 + i * 0.07 + tap; rCurl = 0.24 + i * 0.07 - tap;
+        }
+        setFingerChain(cb.leftFingers[i], -1, lCurl, lSpread, i);
+        setFingerChain(cb.rightFingers[i], 1, rCurl, rSpread, i + 2);
+      }
+
+      const fingerLerp = damp2;
+      const { lThumb1, lThumb2, rThumb1, rThumb2 } = cb;
+      if (rThumb1) {
+        rThumb1.rotation.y += ((m.smug ? -0.40 : -0.10) - rThumb1.rotation.y) * fingerLerp;
+        rThumb1.rotation.z += ((m.surprised ? 0.0 : (m.angry ? 0.45 : 0.14)) - rThumb1.rotation.z) * fingerLerp;
+      }
+      if (rThumb2) rThumb2.rotation.z += ((m.surprised ? 0.0 : 0.10) - rThumb2.rotation.z) * fingerLerp;
+      if (lThumb1) {
+        lThumb1.rotation.y += (0.10 - lThumb1.rotation.y) * fingerLerp;
+        lThumb1.rotation.z += ((m.angry ? -0.55 : -0.14) - lThumb1.rotation.z) * fingerLerp;
+      }
+      if (lThumb2) lThumb2.rotation.z += (-0.10 - lThumb2.rotation.z) * fingerLerp;
+    }
+
+    function applyFacialMoodLayer(vrm, dt, t, m, state) {
+      let skipBlink = false;
+      const speaking = state === "speaking";
+
+      // Smooth eyebrow lift/furrow layer (question, surprise, pout, blush) without sticking
+      let targetBrowLift = 0.0;
+      let targetBrowFurrow = 0.0;
+      if (m.surprised || m.shock) targetBrowLift = 0.35;
+      else if (state === "thinking") targetBrowLift = 0.16 + Math.sin(t * 1.5) * 0.05;
+      else if (m.pout || m.angry) targetBrowFurrow = m.angry ? 0.85 : 0.45;
+      else if (m.blushing || m.sad) targetBrowFurrow = 0.22;
+
+      const browDamp = 1 - Math.exp(-9.0 * dt);
+      browLift += (targetBrowLift - browLift) * browDamp;
+      browFurrow += (targetBrowFurrow - browFurrow) * browDamp;
+
+      if (m.wave && !speaking) {
+        setExpression(vrm, ["happy", "joy"], 0.62);
+        setExpression(vrm, ["aa"], 0.18);
+      } else if (m.blushing && !speaking) {
+        setExpression(vrm, ["relaxed"], 0.35);
+        setExpression(vrm, ["aa"], 0.12);
+        setExpression(vrm, ["ee"], 0.10);
+      } else if (m.angry && !speaking) {
+        setExpression(vrm, ["angry"], 0.98);
+        setExpression(vrm, ["ou"], 0.18);
+      } else if (m.surprised && !speaking) {
+        setExpression(vrm, ["surprised"], 0.38);
+      } else if (m.cover_eyes || m.panic_shake) {
+        if (!speaking) {
+          setExpression(vrm, ["surprised"], 0.36);
+          setExpression(vrm, ["sad"], 0.65);
+          setExpression(vrm, ["blink"], m.cover_eyes ? 0.92 : 0.0);
+          skipBlink = m.cover_eyes;
+        }
+      } else if (m.flinch && !speaking) {
+        setExpression(vrm, ["surprised"], 0.50);
+        setExpression(vrm, ["angry"], 0.35);
+      } else if (m.peek && !speaking) {
+        setExpression(vrm, ["sad"], 0.52);
+        setExpression(vrm, ["blinkLeft"], 0.85);
+        skipBlink = true;
+      } else if (m.shock && !speaking) {
+        setExpression(vrm, ["surprised"], 0.48);
+        setExpression(vrm, ["sad"], 0.55);
+      } else if (m.sad && !speaking) {
+        setExpression(vrm, ["sad"], 0.98);
+        setExpression(vrm, ["ou"], 0.18);
+      } else if (m.pout && !speaking) {
+        setExpression(vrm, ["angry"], 0.58);
+        setExpression(vrm, ["ou"], 0.55);
+      } else if (m.love && !speaking) {
+        setExpression(vrm, ["relaxed"], 0.72);
+        setExpression(vrm, ["happy"], 0.45);
+        setExpression(vrm, ["ih"], 0.25);
+      } else if (m.smug && !speaking) {
+        setExpression(vrm, ["relaxed"], 0.52);
+        setExpression(vrm, ["happy"], 0.30);
+        setExpression(vrm, ["ee"], 0.32);
+        setExpression(vrm, ["blinkLeft"], 0.22);
+      } else if (state === "music" && !speaking) {
+        setExpression(vrm, ["happy", "joy"], 0.90);
+        skipBlink = true;
+      } else if (state === "thinking" && !speaking) {
+        setExpression(vrm, ["oh"], 0.14);
+      } else if (speaking) {
+        // Keep eye/brow mood active during speech without overriding lip-sync!
+        if (m.angry) setExpression(vrm, ["angry"], 0.65);
+        else if (m.blushing) setExpression(vrm, ["relaxed"], 0.28);
+        else if (m.sad) setExpression(vrm, ["sad"], 0.65);
+        else if (m.love) setExpression(vrm, ["relaxed"], 0.45);
+        else if (m.smug) setExpression(vrm, ["relaxed"], 0.35);
+        else if (m.pout) setExpression(vrm, ["angry"], 0.35);
+      } else if (state === "idle" || state === "listening") {
+        const life = 0.08 + Math.sin(t * 0.9) * 0.05;
+        setExpression(vrm, ["relaxed"], life);
+        if (state === "listening") setExpression(vrm, ["surprised"], 0.06);
+      }
+
+      if (!m.surprised && !m.shock && browLift > 0.02) {
+        setExpression(vrm, ["surprised"], browLift * 0.35);
+      }
+      if (!m.angry && !m.pout && browFurrow > 0.02) {
+        setExpression(vrm, ["sad"], browFurrow * 0.45);
+      }
+      return { skipBlink };
+    }
+
+    function applyLipSyncLayer(vrm, dt, t, mouthActive) {
+      // Движение рта разрешено ТОЛЬКО после реального lip_sync_start (+ offset_ms)
+      let audioElapsedMs = lipSyncActive ? (performance.now() - lipSyncStartAt - lipOffsetMs) : -1;
+      const shouldMove = lipSyncActive && audioElapsedMs >= 0 && (lipDurationMs <= 0 || audioElapsedMs <= lipDurationMs + 120);
+
+      if (shouldMove) {
+        let amp = 0.35;
+        if (lipEnvelope.length > 0 && lipStepMs > 0) {
+          const idx = Math.min(lipEnvelope.length - 1, Math.max(0, Math.floor(audioElapsedMs / lipStepMs)));
+          amp = lipEnvelope[idx];
+        } else {
+          amp = 0.30 + 0.18 * Math.abs(Math.sin(t * 9.5));
+        }
+
+        if (amp < 0.08) {
+          // Тишина внутри/на стыке фразы — плавно закрываем рот
+          lipTarget = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
+        } else {
+          lipTimer -= dt;
+          if (lipTimer <= 0) {
+            const vowels = ["aa", "aa", "oh", "oh", "ee", "ou", "ih"];
+            const pick = vowels[Math.floor(Math.random() * vowels.length)];
+            lipTarget = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
+            lipTarget[pick] = Math.min(0.62, 0.14 + amp * 0.48);
+            lipTimer = 0.075 + Math.random() * 0.07;
+          }
+        }
+      } else {
+        lipTarget = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
+        lipTimer = 0;
+        lipPause = false;
+      }
+
+      const lipRate = shouldMove ? 22.0 : 28.0;
+      const lipLerp = 1 - Math.exp(-lipRate * dt);
+      const envelopeMod = shouldMove ? (0.85 + 0.15 * Math.sin(t * 14.0)) : 0.0;
+      for (const v of ["aa", "ih", "ou", "ee", "oh"]) {
+        lip[v] += (lipTarget[v] - lip[v]) * lipLerp;
+        if (!shouldMove && lip[v] < 0.005) lip[v] = 0;
+        if (lip[v] > 0.005) {
+          setExpression(vrm, [v], lip[v] * envelopeMod);
+        }
+      }
+    }
+
+    function applyBlinkAndGazeLayer(vrm, dt, t, head, m, state, skipBlink) {
+      gaze.timer -= dt;
+      if (gaze.timer <= 0) {
+        gaze.saccX = (Math.random() - 0.5) * 0.10;
+        gaze.saccY = (Math.random() - 0.5) * 0.08;
+        gaze.timer = 0.85 + Math.random() * 1.9;
+      }
+
+      let gTargetX = mouse.x * 0.85 + gaze.saccX;
+      let gTargetY = -mouse.y * 0.55 + gaze.saccY;
+
+      if (m.wave) {
+        gTargetX = gaze.saccX * 0.25;
+        gTargetY = 0.04 + gaze.saccY * 0.25;
+      } else if (m.blushing) {
+        const peek = Math.sin(t * 1.15) > 0.72;
+        gTargetX = peek ? 0.0 : -0.55 + gaze.saccX * 0.5;
+        gTargetY = peek ? 0.0 : -0.38 + gaze.saccY * 0.5;
+      } else if (m.pout) {
+        gTargetX = 0.65 + gaze.saccX * 0.3;
+        gTargetY = -0.10 + gaze.saccY * 0.3;
+      } else if (m.sad) {
+        gTargetX = -0.18 + gaze.saccX * 0.3;
+        gTargetY = -0.42 + gaze.saccY * 0.3;
+      } else if (m.love || m.surprised || m.shock) {
+        gTargetX = gaze.saccX * 0.25;
+        gTargetY = gaze.saccY * 0.25;
+      } else if (state === "thinking") {
+        gTargetX = 0.55 + Math.cos(t * 0.9) * 0.12;
+        gTargetY = 0.48 + Math.sin(t * 1.2) * 0.08;
+      } else if (m.angry || m.smug) {
+        gTargetX = gaze.saccX * 0.25;
+        gTargetY = 0.08 + gaze.saccY * 0.25;
+      } else if (state === "listening") {
+        gTargetX = mouse.x * 0.50 + gaze.saccX * 0.55;
+        gTargetY = -mouse.y * 0.35 + gaze.saccY * 0.55;
+      }
+
+      const gazeLerp = 1 - Math.exp(-11.0 * dt);
+      gaze.x += (gTargetX - gaze.x) * gazeLerp;
+      gaze.y += (gTargetY - gaze.y) * gazeLerp;
+
+      const headWorldY = head ? head.getWorldPosition(_tmpVecB).y : 1.38;
+      lookTarget.position.set(camera.position.x + gaze.x, headWorldY + gaze.y, camera.position.z);
+
+      blinkTimer -= dt;
+      if (blinkTimer <= 0 && blinkPhase === 0) {
+        blinkPhase = 1;
+        if (doubleBlinkQueued) {
+          doubleBlinkQueued = false;
+          blinkTimer = 2.6 + Math.random() * 2.8;
+        } else if (Math.random() < 0.22) {
+          doubleBlinkQueued = true;
+          blinkTimer = 0.20;
+        } else {
+          blinkTimer = 2.4 + Math.random() * 2.8;
+        }
+      }
+      if (!skipBlink && blinkPhase > 0) {
+        blinkPhase -= dt * 8.5;
+        const bv = blinkPhase > 0 ? Math.sin(blinkPhase * Math.PI) : 0;
+        if (blinkPhase <= 0) blinkPhase = 0;
+        setExpression(vrm, ["blink"], bv);
+      }
+    }
+
+    // ─── Animation loop (с конфигурируемым fps-лимитом и замером frame_ms) ───
     const clock = new THREE.Clock();
-    function animate() {
+    let lastRenderAt = 0;
+    let simTimeSec = 0;
+    function animate(nowMs = performance.now()) {
       requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
-      const t = clock.elapsedTime;
+      const targetInterval = overlayFpsCap > 0 ? (1000 / overlayFpsCap) : 0;
+      if (targetInterval > 0 && lastRenderAt > 0 && (nowMs - lastRenderAt) < (targetInterval - 1.5)) {
+        return;
+      }
+      const frameT0 = performance.now();
+      const dt = lastRenderAt > 0 ? Math.min((nowMs - lastRenderAt) / 1000.0, 0.05) : 0.016;
+      lastRenderAt = nowMs;
+      simTimeSec += dt;
+      const t = simTimeSec;
+
+      // Auto-reset expired music silence TTL so "Слушаю музыку" badge never sticks
+      if (musicPlaying && lastMusicActiveAt > 0 && (Date.now() - lastMusicActiveAt) >= MUSIC_UI_TTL_MS) {
+        musicPlaying = false;
+        lastMusicActiveAt = 0;
+        musicBeatEnergy = 0;
+        smoothBeatEnergy = 0;
+        if (moodAura) moodAura.classList.remove("music-beat");
+        if (currentState === "music" || statusPill.classList.contains("music")) {
+          applyStateUI("idle");
+        }
+        queueLog3D("music_ui_reset: silence_ttl_expired -> idle");
+      }
 
       // Auto-reset expired manual override or held emotion back to idle/music
       if (manualOverrideUntil > 0 && Date.now() >= manualOverrideUntil) {
@@ -960,483 +2582,312 @@
         }
       }
 
-      if (currentVrm) {
-        const hum = currentVrm.humanoid;
-        const head = hum?.getNormalizedBoneNode("head");
-        const spine = hum?.getNormalizedBoneNode("spine");
-        const chest =
-          hum?.getNormalizedBoneNode("upperChest") ||
-          hum?.getNormalizedBoneNode("chest") ||
-          spine;
-        const lArm = hum?.getNormalizedBoneNode("leftUpperArm");
-        const rArm = hum?.getNormalizedBoneNode("rightUpperArm");
-        const lFore = hum?.getNormalizedBoneNode("leftLowerArm");
-        const rFore = hum?.getNormalizedBoneNode("rightLowerArm");
-        const lHand = hum?.getNormalizedBoneNode("leftHand");
-        const rHand = hum?.getNormalizedBoneNode("rightHand");
+      if (currentVrm && cachedBones) {
+        const { head, chest, lArm, rArm, lFore, rFore, lHand, rHand } = cachedBones;
 
-        // Smooth blushing check (also stays active while replying to a compliment!)
-        const isBlushingNow =
-          currentState === "blushing" ||
-          (Date.now() < moodHoldUntil && statusPill.classList.contains("blushing"));
-        const isAngryNow =
-          currentState === "angry" ||
-          (Date.now() < moodHoldUntil && statusPill.classList.contains("angry"));
-        const isPoseNow =
-          currentState === "pose" ||
-          (Date.now() < moodHoldUntil && statusPill.classList.contains("pose"));
-        const isWinkNow =
-          currentState === "wink" ||
-          (Date.now() < moodHoldUntil && statusPill.classList.contains("wink"));
-        const isWaveNow =
-          currentState === "wave" ||
-          (Date.now() < moodHoldUntil && statusPill.classList.contains("wave"));
-        const isHappyNow =
-          currentState === "happy" ||
-          (Date.now() < moodHoldUntil && statusPill.classList.contains("happy"));
-        const isYawnNow =
-          currentState === "yawn" ||
-          (Date.now() < moodHoldUntil && statusPill.classList.contains("yawn"));
-        const isReachNow =
-          currentState === "reach" ||
-          (Date.now() < moodHoldUntil && statusPill.classList.contains("reach"));
+        const moodActive = (name) =>
+          currentState === name ||
+          (Date.now() < moodHoldUntil && statusPill.classList.contains(name));
 
-        // Determine target arm & torso pose for current state
-        const target = {
-          lArmX: -0.04 + Math.sin(t * 1.1) * 0.025,
-          lArmY: 0.0,
-          lArmZ: -1.24 - Math.sin(t * 1.8) * 0.025,
-          rArmX: -0.04 - Math.sin(t * 1.1) * 0.025,
-          rArmY: 0.0,
-          rArmZ: 1.24 + Math.sin(t * 1.8) * 0.025,
-          lForeY: -0.20 - Math.sin(t * 1.3) * 0.04,
-          lForeZ: -0.04,
-          rForeY: 0.20 + Math.sin(t * 1.3) * 0.04,
-          rForeZ: 0.04,
-          rForeX: 0.0,
-          rHandX: 0.0,
-          rHandY: 0.0,
-          lHandZ: 0.0,
-          rHandZ: 0.0,
-          spineX: Math.sin(t * 1.8) * 0.015,
-          spineZ: Math.sin(t * 0.85) * 0.018,
-          modelZ: 0.0,
+        const activeMoods = {
+          blushing: moodActive("blushing"),
+          angry: moodActive("angry"),
+          surprised: moodActive("surprised"),
+          shock: moodActive("shock"),
+          sad: moodActive("sad"),
+          pout: moodActive("pout"),
+          love: moodActive("love"),
+          smug: moodActive("smug"),
+          wave: moodActive("wave"),
+          cover_eyes: moodActive("cover_eyes"),
+          flinch: moodActive("flinch"),
+          peek: moodActive("peek"),
+          panic_shake: moodActive("panic_shake"),
         };
 
-        if (isBlushingNow) {
-          // Shyly bring both hands INWARD up to cover cheeks/face
-          const wiggle = Math.sin(t * 4.2) * 0.025;
-          target.lArmX = -1.05 + wiggle;
-          target.lArmY = -0.58;
-          target.lArmZ = -1.02;
-          target.lForeY = -1.62;
-          target.lForeZ = -0.10;
-          target.lHandZ = -0.15;
-
-          target.rArmX = -1.05 - wiggle;
-          target.rArmY = 0.58;
-          target.rArmZ = 1.02;
-          target.rForeY = 1.62;
-          target.rForeZ = 0.10;
-          target.rHandZ = 0.15;
-
-          target.spineX = 0.04;
-          target.spineZ = Math.sin(t * 2.4) * 0.022;
-        } else if (isAngryNow) {
-          // Tsundere crossed arms across chest
-          target.lArmX = -0.52;
-          target.lArmY = -0.65;
-          target.lArmZ = -1.08;
-          target.lForeY = -1.55;
-          target.lForeZ = 0.05;
-
-          target.rArmX = -0.56;
-          target.rArmY = 0.65;
-          target.rArmZ = 1.08;
-          target.rForeY = 1.55;
-          target.rForeZ = -0.05;
-
-          target.spineX = 0.03;
-          target.spineZ = Math.sin(t * 5.0) * 0.01;
-        } else if (isPoseNow) {
-          // Cute camera / idol photo pose: right hand up peace sign near face, left hand on hip
-          target.rArmX = -0.92;
-          target.rArmY = 0.22;
-          target.rArmZ = 0.96;
-          target.rForeY = 1.65;
-          target.rForeZ = 0.14;
-          target.rHandZ = -0.10;
-
-          target.lArmX = 0.08;
-          target.lArmY = -0.18;
-          target.lArmZ = -0.92;
-          target.lForeY = -1.38;
-          target.lForeZ = -0.12;
-          target.lHandZ = 0.15;
-
-          target.spineX = -0.02;
-          target.spineZ = -0.045;
-        } else if (isWaveNow) {
-          // Friendly wave built from the proven pose angles (hand clearly UP beside her head)
-          const wv = Math.sin(t * 8.5);
-          target.rArmX = -1.05;
-          target.rArmY = 0.08;
-          target.rArmZ = 0.62;
-          target.rForeY = 1.45;
-          target.rForeZ = 0.08 + wv * 0.26;
-          target.rHandZ = wv * 0.28;
-          target.spineZ = -0.03;
-        } else if (isHappyNow) {
-          // Joyful bounce with both arms up slightly
-          const hop = Math.abs(Math.sin(t * 7.0));
-          target.lArmX = -0.45 - hop * 0.18;
-          target.lArmZ = -0.82;
-          target.lForeY = -0.95;
-          target.rArmX = -0.45 - hop * 0.18;
-          target.rArmZ = 0.82;
-          target.rForeY = 0.95;
-          target.spineX = -0.05 * hop;
-          target.spineZ = Math.sin(t * 3.5) * 0.04;
-        } else if (isReachNow) {
-          // Step closer (without clipping top of hair) & touch screen gently near center
-          const press = Math.sin(t * 2.0) * 0.5 + 0.5;
-          target.modelZ = 0.22 + press * 0.03;
-          target.rArmX = -1.42;
-          target.rArmY = 0.28;
-          target.rArmZ = 1.18;
-          target.rForeX = -1.35;
-          target.rForeY = 0.18;
-          target.rForeZ = 0.04;
-          target.rHandZ = 1.05;
-
-          target.lArmX = 0.10;
-          target.lArmY = 0.0;
-          target.lArmZ = -1.26;
-          target.lForeY = -0.22;
-
-          target.spineX = 0.14 + press * 0.025;
-          target.spineZ = -0.02;
-        } else if (isYawnNow) {
-          // Cute sleepy yawn, right hand near mouth
-          target.rArmX = -0.95;
-          target.rArmY = 0.52;
-          target.rArmZ = 1.05;
-          target.rForeY = 1.68;
-          target.spineX = -0.04;
-        } else if (currentState === "thinking") {
-          // Right hand thoughtfully raised INWARD to chin
-          const ponder = Math.sin(t * 2.1) * 0.03;
-          target.rArmX = -0.92 + ponder;
-          target.rArmY = 0.52;
-          target.rArmZ = 1.06;
-          target.rForeY = 1.68 + ponder;
-          target.rForeZ = 0.08;
-          target.rHandZ = 0.12;
-
-          target.lArmX = -0.18;
-          target.lArmY = -0.25;
-          target.lArmZ = -1.20;
-          target.lForeY = -0.65;
-          target.spineZ = -0.025;
-        } else if (currentState === "speaking") {
-          // Natural conversational gestures with forearms angled gently inward
-          const g1 = Math.sin(t * 3.4);
-          const g2 = Math.cos(t * 2.5);
-          target.rArmX = -0.36 + g1 * 0.08;
-          target.rArmY = 0.36;
-          target.rArmZ = 1.15 + g2 * 0.04;
-          target.rForeY = 1.12 + g1 * 0.16;
-          target.rForeZ = 0.06;
-          target.rHandZ = g1 * 0.10;
-
-          target.lArmX = -0.24 - g2 * 0.06;
-          target.lArmY = -0.28;
-          target.lArmZ = -1.18 - g1 * 0.03;
-          target.lForeY = -0.78 - g2 * 0.12;
-          target.lForeZ = -0.04;
-          target.lHandZ = -g2 * 0.08;
-        } else if (currentState === "listening") {
-          // Attentive relaxed lean with hands softly folded inward in front
-          target.lArmX = -0.22;
-          target.lArmY = -0.35;
-          target.lArmZ = -1.20;
-          target.lForeY = -0.72;
-
-          target.rArmX = -0.22;
-          target.rArmY = 0.35;
-          target.rArmZ = 1.20;
-          target.rForeY = 0.72;
-          target.spineX = 0.045;
-        } else if (currentState === "music") {
-          // Cozy rhythm bounce with forearms gently inward
-          const beat = Math.sin(t * 3.8);
-          target.lArmX = -0.22 + beat * 0.06;
-          target.lArmY = -0.26;
-          target.lArmZ = -1.16 - beat * 0.04;
-          target.lForeY = -0.78 + Math.cos(t * 3.8) * 0.14;
-
-          target.rArmX = -0.22 - beat * 0.06;
-          target.rArmY = 0.26;
-          target.rArmZ = 1.16 + beat * 0.04;
-          target.rForeY = 0.78 - Math.cos(t * 3.8) * 0.14;
-
-          target.spineZ = beat * 0.035;
-          target.spineX = Math.sin(t * 7.6) * 0.018;
+        if (activeMoods.wave && !wasWaveActive) {
+          wasWaveActive = true;
+          queueLog3D("wave animation started (gesture_override=true)");
+        } else if (!activeMoods.wave && wasWaveActive) {
+          wasWaveActive = false;
+          queueLog3D("wave animation finished (returning to idle)");
         }
 
-        // Smoothly interpolate all arm/torso bones
-        const poseLerp = Math.min(1, dt * 6.5);
-        for (const k of Object.keys(pose)) {
-          pose[k] += (target[k] - pose[k]) * poseLerp;
+        if (patActive && performance.now() > patUntil) {
+          patActive = false;
+        }
+        // Приоритеты анимаций: fear/horror > speech/lip-sync > music_groove > screen_walk > idle
+        const safeBeatTarget = Number.isFinite(musicBeatEnergy) ? musicBeatEnergy : 0;
+        smoothBeatEnergy += (safeBeatTarget - smoothBeatEnergy) * (1 - Math.exp(-8.0 * dt));
+        if (!Number.isFinite(smoothBeatEnergy)) smoothBeatEnergy = 0;
+
+        const hasFear =
+          activeMoods.cover_eyes || activeMoods.flinch || activeMoods.peek || activeMoods.panic_shake;
+        const isSpeechOrIntent =
+          lipSyncActive ||
+          currentState === "speaking" || currentState === "preparing" ||
+          currentState === "listening" || currentState === "thinking" ||
+          activeMoods.wave || activeMoods.blushing || activeMoods.angry ||
+          activeMoods.surprised || activeMoods.shock || activeMoods.sad ||
+          activeMoods.pout || activeMoods.love || activeMoods.smug;
+        const grooveActive = !hasFear && !isSpeechOrIntent && !spawnEmergeActive && (musicPlaying || currentState === "music");
+        const effectiveState = hasFear ? currentState : (isSpeechOrIntent ? currentState : (grooveActive ? "music" : currentState));
+        walkPausedForWindow = Boolean(hasFear || isSpeechOrIntent || grooveActive || spawnEmergeActive || patActive || gamingSafe);
+
+        // Layer 1 & 2: Pose + Gentle Feminine Breathing (with separate damping per chain)
+        const target = computePoseTarget(t, activeMoods, effectiveState);
+        applyBreathingLayer(t, target, activeMoods.wave);
+
+        const armDamp = 1 - Math.exp(-6.5 * dt);
+        const foreDamp = 1 - Math.exp(-7.8 * dt);
+        const handDamp = 1 - Math.exp(-9.5 * dt);
+        for (let i = 0; i < POSE_KEYS.length; i++) {
+          const k = POSE_KEYS[i];
+          const d = k.includes("Hand") ? handDamp : (k.includes("Fore") ? foreDamp : armDamp);
+          pose[k] += (target[k] - pose[k]) * d;
         }
 
-        if (chest) {
-          chest.rotation.x = pose.spineX;
-          chest.rotation.z = pose.spineZ;
-        }
-        if (lArm) {
-          lArm.rotation.x = pose.lArmX;
-          lArm.rotation.y = pose.lArmY;
-          lArm.rotation.z = pose.lArmZ;
-        }
-        if (rArm) {
-          rArm.rotation.x = pose.rArmX;
-          rArm.rotation.y = pose.rArmY;
-          rArm.rotation.z = pose.rArmZ;
-        }
-        if (lFore) {
-          lFore.rotation.y = pose.lForeY;
-          lFore.rotation.z = pose.lForeZ;
-        }
-        if (rFore) {
-          rFore.rotation.x = pose.rForeX;
-          rFore.rotation.y = pose.rForeY;
-          rFore.rotation.z = pose.rForeZ;
-        }
-        if (lHand) lHand.rotation.z = pose.lHandZ;
-        if (rHand) {
-          rHand.rotation.x = pose.rHandX;
-          rHand.rotation.y = pose.rHandY;
-          rHand.rotation.z = pose.rHandZ;
-        }
-        currentVrm.scene.position.z = pose.modelZ;
-        if (touchRipple) {
-          const activeRipple = isReachNow && pose.modelZ > 0.22;
-          if (activeRipple && rHand) {
-            const hp = new THREE.Vector3();
-            rHand.getWorldPosition(hp);
-            hp.project(camera);
-            const sx = (hp.x * 0.5 + 0.5) * window.innerWidth;
-            const sy = (-hp.y * 0.5 + 0.5) * window.innerHeight - 28;
-            touchRipple.style.left = `${sx}px`;
-            touchRipple.style.top = `${sy}px`;
+        if (chest) { chest.rotation.x = pose.spineX; chest.rotation.z = pose.spineZ; }
+        if (lArm) { lArm.rotation.x = pose.lArmX; lArm.rotation.y = pose.lArmY; lArm.rotation.z = pose.lArmZ; }
+        if (rArm) { rArm.rotation.x = pose.rArmX; rArm.rotation.y = pose.rArmY; rArm.rotation.z = pose.rArmZ; }
+        if (lFore) { lFore.rotation.y = pose.lForeY; lFore.rotation.z = pose.lForeZ; }
+        if (rFore) { rFore.rotation.x = pose.rForeX; rFore.rotation.y = pose.rForeY; rFore.rotation.z = pose.rForeZ; }
+        if (lHand) { lHand.rotation.x = pose.lHandX; lHand.rotation.y = pose.lHandY; lHand.rotation.z = pose.lHandZ; }
+        if (rHand) { rHand.rotation.x = pose.rHandX; rHand.rotation.y = pose.rHandY; rHand.rotation.z = pose.rHandZ; }
+        currentVrm.scene.position.z = Number.isFinite(pose.modelZ) ? pose.modelZ : 0;
+
+        // При music_groove останавливаем горизонтальный бег, но сохраняем visible=true, scale и floorY!
+        const busyForWalk = hasFear || isSpeechOrIntent || grooveActive;
+
+        let targetYaw = 0;
+        let legSwing = 0;
+        let lKneeBend = 0;
+        let rKneeBend = 0;
+        let walkBob = 0;
+
+        if (grooveActive) {
+          jumpState = "idle";
+          jumpOffsetY += (0 - jumpOffsetY) * (1 - Math.exp(-8.0 * dt));
+          const grooveAmp = gamingSafe ? 0.35 : (0.55 + smoothBeatEnergy * 0.65);
+          const groovePulse = Math.abs(Math.sin(t * 4.2));
+          lKneeBend = 0.08 + groovePulse * 0.14 * grooveAmp;
+          rKneeBend = 0.08 + groovePulse * 0.14 * grooveAmp;
+          walkBob = -groovePulse * 0.016 * grooveAmp;
+          targetYaw = Math.sin(t * 2.1) * 0.08 * grooveAmp;
+        } else if (walkEnabled && !busyForWalk && !gamingSafe) {
+          const nowMs = performance.now();
+          if (jumpState === "idle" && nowMs >= nextJumpAt) {
+            jumpState = "crouch";
+            jumpTimer = 0;
+            nextJumpAt = nowMs + 9000 + Math.random() * 11000;
           }
-          touchRipple.classList.toggle("active", activeRipple);
+
+          if (jumpState !== "idle") {
+            jumpTimer += dt;
+            if (jumpState === "crouch") {
+              const p = Math.min(1, jumpTimer / 0.18);
+              jumpOffsetY = -0.065 * Math.sin(p * Math.PI * 0.5);
+              lKneeBend = 0.42 * p;
+              rKneeBend = 0.42 * p;
+              if (jumpTimer >= 0.18) { jumpState = "air"; jumpTimer = 0; }
+            } else if (jumpState === "air") {
+              const p = Math.min(1, jumpTimer / 0.52);
+              jumpOffsetY = Math.sin(p * Math.PI) * 0.24;
+              lKneeBend = 0.28 * Math.sin(p * Math.PI);
+              rKneeBend = 0.16 * Math.sin(p * Math.PI);
+              walkPosX += walkDir * dt * 0.16;
+              if (jumpTimer >= 0.52) { jumpState = "land"; jumpTimer = 0; }
+            } else if (jumpState === "land") {
+              const p = Math.min(1, jumpTimer / 0.20);
+              jumpOffsetY = -0.045 * Math.sin(p * Math.PI);
+              lKneeBend = 0.28 * (1 - p);
+              rKneeBend = 0.28 * (1 - p);
+              if (jumpTimer >= 0.20) { jumpState = "idle"; jumpTimer = 0; jumpOffsetY = 0; }
+            }
+          } else if (nowMs < walkLookPauseUntil) {
+            // Пауза screen_walk с лёгким осмотром по сторонам (idle look-around)
+            targetYaw = Math.sin(t * 1.4) * 0.16;
+            legSwing = 0;
+            lKneeBend = 0.04;
+            rKneeBend = 0.04;
+            walkBob = 0;
+          } else {
+            if (nowMs >= nextWalkLookPauseAt) {
+              walkLookPauseUntil = nowMs + 2200;
+              nextWalkLookPauseAt = nowMs + 8500 + Math.random() * 5000;
+            }
+            walkPhase += dt * 5.2;
+            walkPosX += walkDir * dt * 0.095;
+            if (walkPosX >= 0.26) { walkPosX = 0.26; walkDir = -1; }
+            if (walkPosX <= -0.26) { walkPosX = -0.26; walkDir = 1; }
+            targetYaw = walkDir * 0.26;
+            legSwing = Math.sin(walkPhase) * 0.34;
+            lKneeBend = Math.max(0, -Math.sin(walkPhase)) * 0.46;
+            rKneeBend = Math.max(0, Math.sin(walkPhase)) * 0.46;
+            walkBob = Math.abs(Math.sin(walkPhase)) * 0.018;
+          }
+        } else {
+          jumpState = "idle";
+          jumpOffsetY += (0 - jumpOffsetY) * (1 - Math.exp(-8.0 * dt));
+          targetYaw = 0;
+          if (gamingSafe) {
+            // В gaming_safe переводим в щадящий угол без горизонтальной ходьбы
+            walkPosX += (0.14 - walkPosX) * (1 - Math.exp(-5.0 * dt));
+          }
         }
 
-        // Smooth finger pose (+Z curls right fingers INWARD onto palm for clean ✌️ peace sign)
-        const peaceLerp = Math.min(1, dt * 10.0);
-        const targetCurl = isPoseNow ? 1.35 : 0.0;
-        const rRing1 = hum?.getNormalizedBoneNode("rightRingProximal");
-        const rRing2 = hum?.getNormalizedBoneNode("rightRingIntermediate");
-        const rPinky1 = hum?.getNormalizedBoneNode("rightLittleProximal");
-        const rPinky2 = hum?.getNormalizedBoneNode("rightLittleIntermediate");
-        const rThumb1 = hum?.getNormalizedBoneNode("rightThumbProximal");
-        const rThumb2 = hum?.getNormalizedBoneNode("rightThumbDistal");
-        const rIdx1 = hum?.getNormalizedBoneNode("rightIndexProximal");
-        const rMid1 = hum?.getNormalizedBoneNode("rightMiddleProximal");
-        for (const b of [rRing1, rRing2, rPinky1, rPinky2]) {
-          if (b) b.rotation.z += (targetCurl - b.rotation.z) * peaceLerp;
+        if (activeMoods.flinch || activeMoods.panic_shake) {
+          // Cower / duck slightly on damage or panic chase
+          const cowerK = activeMoods.flinch ? 0.45 : 0.28;
+          lKneeBend = Math.max(lKneeBend, cowerK);
+          rKneeBend = Math.max(rKneeBend, cowerK);
+          jumpOffsetY += (activeMoods.flinch ? -0.075 : -0.045 - jumpOffsetY) * (1 - Math.exp(-12.0 * dt));
         }
-        if (rThumb1) {
-          rThumb1.rotation.y += ((isPoseNow ? -0.55 : 0.0) - rThumb1.rotation.y) * peaceLerp;
-          rThumb1.rotation.z += ((isPoseNow ? 0.55 : 0.0) - rThumb1.rotation.z) * peaceLerp;
+        walkYaw += (targetYaw - walkYaw) * (1 - Math.exp(-5.0 * dt));
+        let emergeOffsetY = 0;
+        if (spawnEmergeActive) {
+          const ep = Math.min(1.0, (performance.now() - spawnEmergeStartAt) / Math.max(400, spawnEmergeDurationMs));
+          const easeOut = 1.0 - Math.pow(1.0 - ep, 3);
+          emergeOffsetY = -activeEmergeDrop * (1.0 - easeOut);
+          if (ep >= 1.0) {
+            spawnEmergeActive = false;
+            emergeOffsetY = 0;
+            queueLog3D("spawn_emerge completed -> idle/greeting", true);
+          }
         }
-        if (rThumb2) rThumb2.rotation.z += ((isPoseNow ? 0.45 : 0.0) - rThumb2.rotation.z) * peaceLerp;
-        if (rIdx1) rIdx1.rotation.y += ((isPoseNow ? -0.14 : 0.0) - rIdx1.rotation.y) * peaceLerp;
-        if (rMid1) rMid1.rotation.y += ((isPoseNow ? 0.14 : 0.0) - rMid1.rotation.y) * peaceLerp;
+        const finalX = Number.isFinite(walkPosX) ? Math.max(-0.28, Math.min(0.28, walkPosX)) : 0;
+        const rawY = jumpOffsetY + walkBob + emergeOffsetY;
+        const finalY = Number.isFinite(floorY) && Number.isFinite(rawY) ? (floorY + rawY) : 0;
+        const finalYaw = Number.isFinite(walkYaw) ? walkYaw : 0;
+        currentVrm.scene.visible = true;
+        currentVrm.scene.scale.setScalar(1.0);
+        currentVrm.scene.position.x = finalX;
+        currentVrm.scene.position.y = finalY;
+        currentVrm.scene.rotation.y = finalYaw;
 
+        const legDamp = 1 - Math.exp(-10.0 * dt);
+        if (cachedBones.lUpperLeg) cachedBones.lUpperLeg.rotation.x += (legSwing - cachedBones.lUpperLeg.rotation.x) * legDamp;
+        if (cachedBones.rUpperLeg) cachedBones.rUpperLeg.rotation.x += (-legSwing - cachedBones.rUpperLeg.rotation.x) * legDamp;
+        if (cachedBones.lLowerLeg) cachedBones.lLowerLeg.rotation.x += (lKneeBend - cachedBones.lLowerLeg.rotation.x) * legDamp;
+        if (cachedBones.rLowerLeg) cachedBones.rLowerLeg.rotation.x += (rKneeBend - cachedBones.rLowerLeg.rotation.x) * legDamp;
+        if (walkEnabled && !busyForWalk && jumpState === "idle") {
+          // Subtle counter-phase arm swing layered cleanly during walk
+          if (lArm) lArm.rotation.x -= legSwing * 0.55;
+          if (rArm) rArm.rotation.x += legSwing * 0.55;
+        }
+
+        // Keep floating anime emotion FX centered around her head (reusing _tmpVecA)
+        if (animeFx && head) {
+          head.getWorldPosition(_tmpVecA);
+          _tmpVecA.project(camera);
+          animeFx.style.left = `${(_tmpVecA.x * 0.5 + 0.5) * window.innerWidth}px`;
+          animeFx.style.top = `${(-_tmpVecA.y * 0.5 + 0.5) * window.innerHeight - 10}px`;
+        }
+        if (signboardEl && signboardVisible) {
+          if (hasFear) {
+            signboardEl.style.opacity = "0";
+          } else {
+            signboardEl.style.opacity = "1";
+            const shiftPx = Math.round(finalX * 180);
+            signboardEl.style.transform = `translateX(calc(-50% + ${shiftPx}px)) translateY(0)`;
+          }
+        }
+        if (touchRipple) touchRipple.classList.remove("active");
+
+        // Layer 3: Fingers (в gaming_safe пропускаем лишнюю мелкую моторику, если не речь/страх)
+        if (!gamingSafe || hasFear || isSpeechOrIntent) {
+          applyFingerMotoricsLayer(t, dt, cachedBones, activeMoods, effectiveState);
+        }
+
+        // Head orientation (independent of lip-sync/blinking)
         if (head) {
           let tx = mouse.y * 0.12;
           let ty = mouse.x * 0.18;
           let tz = Math.sin(t * 0.9) * 0.02;
 
-          if (isPoseNow) {
-            tx = -0.04; ty = 0.08; tz = -0.13;
-          } else if (currentState === "thinking") {
-            tx -= 0.08; ty += 0.12; tz = 0.09;
-          } else if (currentState === "listening") {
-            tx += 0.06; tz = -0.05;
-          } else if (currentState === "music") {
-            tz = Math.sin(t * 3.8) * 0.09;
-            tx += Math.sin(t * 7.6) * 0.028;
-          } else if (isAngryNow) {
-            tx += 0.05; tz = Math.sin(t * 12.0) * 0.02;
-          } else if (isBlushingNow) {
-            tx += 0.07; ty -= 0.10; tz = -0.09;
-          }
+          if (activeMoods.smug) { tx = -0.04; ty = 0.08; tz = -0.11; }
+          else if (activeMoods.love) { tx = -0.03; ty = 0.0; tz = Math.sin(t * 2.1) * 0.10; }
+          else if (activeMoods.sad) { tx = 0.14; ty = -0.05; tz = -0.08; }
+          else if (activeMoods.pout) { tx = 0.04; ty = -0.22; tz = 0.06; }
+          else if (activeMoods.surprised) { tx = -0.08; ty = 0.0; tz = 0.0; }
+          else if (activeMoods.shock) { tx = -0.05; ty = 0.0; tz = Math.sin(t * 26.0) * 0.015; }
+          else if (currentState === "thinking") { tx -= 0.08; ty += 0.12; tz = 0.09; }
+          else if (currentState === "listening") { tx += 0.06; tz = -0.05; }
+          else if (effectiveState === "music") { tz = Math.sin(t * 4.2) * (0.07 + smoothBeatEnergy * 0.06); tx += Math.sin(t * 8.4) * (0.02 + smoothBeatEnergy * 0.025); }
+          else if (activeMoods.angry) { tx += 0.05; tz = Math.sin(t * 12.0) * 0.02; }
+          else if (activeMoods.blushing) { tx += 0.07; ty -= 0.10; tz = -0.09; }
+          else { tz += 0.035 + Math.sin(t * 0.7) * 0.02; }
 
-          head.rotation.x += (tx - head.rotation.x) * 0.09;
-          head.rotation.y += (ty - head.rotation.y) * 0.09;
-          head.rotation.z += (tz - head.rotation.z) * 0.09;
+          if (currentState === "speaking" && lipSyncActive) {
+            tx += Math.sin(t * 5.2) * 0.028;
+          } else if (currentState === "preparing" || performance.now() < lipPreSpeechUntil) {
+            // Естественный пред-речевой микро-жест: лёгкий вдох/наклон головы до первого слога
+            tx -= 0.025;
+            tz += 0.035;
+          }
+          const headDamp = 1 - Math.exp(-8.0 * dt);
+          head.rotation.x += (tx - head.rotation.x) * headDamp;
+          head.rotation.y += (ty - head.rotation.y) * headDamp;
+          head.rotation.z += (tz - head.rotation.z) * headDamp;
         }
 
         // Smooth blushing decals fade
-        const targetBlush = isBlushingNow ? 0.78 : 0.0;
-        blushOpacity += (targetBlush - blushOpacity) * 0.14;
-        for (const mat of blushMaterials) {
-          mat.opacity = blushOpacity;
-        }
+        const targetBlush = activeMoods.blushing ? 0.90 : (activeMoods.love ? 0.85 : (activeMoods.pout ? 0.42 : 0.0));
+        blushOpacity += (targetBlush - blushOpacity) * (1 - Math.exp(-10.0 * dt));
+        for (const mat of blushMaterials) mat.opacity = blushOpacity;
 
         // Smoothly move headphones onto ears during music, down around neck otherwise
         const targetHp = (currentState === "music" || musicPlaying) ? 1.0 : 0.0;
-        hpMusicLerp += (targetHp - hpMusicLerp) * 0.08;
+        hpMusicLerp += (targetHp - hpMusicLerp) * (1 - Math.exp(-6.0 * dt));
         if (headphonesGroup) {
           headphonesGroup.position.y = -0.088 + hpMusicLerp * 0.091;
           headphonesGroup.position.z = 0.072 - hpMusicLerp * 0.069;
           headphonesGroup.rotation.x = -0.82 * (1.0 - hpMusicLerp);
-          const hpScale = 0.68 + hpMusicLerp * 0.34;
-          headphonesGroup.scale.setScalar(hpScale);
+          headphonesGroup.scale.setScalar(0.68 + hpMusicLerp * 0.34);
         }
 
         // Glow colors for star hairpin and headphone rings
         let glowHex = customAccentHex;
         let hpRingHex = 0x3f3f46;
-        if (isBlushingNow) {
-          glowHex = 0xf472b6;
-          hpRingHex = 0xf472b6;
-        } else if (isPoseNow) {
-          glowHex = 0xfde047;
-          hpRingHex = 0xfde047;
-        } else if (isAngryNow) {
-          glowHex = 0xef4444;
-          hpRingHex = 0xef4444;
-        } else if (currentState === "music" || musicPlaying) {
-          glowHex = 0x38bdf8;
-          hpRingHex = 0x38bdf8;
-        } else if (currentState === "thinking") {
-          glowHex = 0xfde68a;
-        } else if (currentState === "listening") {
-          glowHex = 0xf87171;
-          hpRingHex = 0xf87171;
-        }
+        if (activeMoods.blushing) { glowHex = 0xf472b6; hpRingHex = 0xf472b6; }
+        else if (activeMoods.angry) { glowHex = 0xef4444; hpRingHex = 0xef4444; }
+        else if (activeMoods.surprised) { glowHex = 0xfde047; hpRingHex = 0xfde047; }
+        else if (activeMoods.shock) { glowHex = 0x8b5cf6; hpRingHex = 0x8b5cf6; }
+        else if (activeMoods.sad) { glowHex = 0x60a5fa; hpRingHex = 0x60a5fa; }
+        else if (activeMoods.pout) { glowHex = 0x5eead4; hpRingHex = 0x5eead4; }
+        else if (activeMoods.love) { glowHex = 0xfb7185; hpRingHex = 0xfb7185; }
+        else if (activeMoods.smug) { glowHex = 0xfbbf24; hpRingHex = 0xfbbf24; }
+        else if (currentState === "music" || musicPlaying) { glowHex = 0x38bdf8; hpRingHex = 0x38bdf8; }
+        else if (currentState === "thinking") { glowHex = 0xfde68a; }
+        else if (currentState === "listening") { glowHex = 0xf87171; hpRingHex = 0xf87171; }
         if (starMat) {
           starMat.emissive.setHex(glowHex);
           starMat.emissiveIntensity = 0.55 + Math.sin(t * 2.5) * 0.2;
         }
-        for (const rmat of hpRingMats) {
-          rmat.color.setHex(hpRingHex);
-        }
+        for (const rmat of hpRingMats) rmat.color.setHex(hpRingHex);
 
-        // Also keep cute pink/red/gold rim light while blushing/angry/posing
-        if (isBlushingNow) {
-          rimLight.color.setHex(0xf472b6);
-        } else if (isPoseNow) {
-          rimLight.color.setHex(0xfde047);
-        } else if (isAngryNow) {
-          rimLight.color.setHex(0xef4444);
-        }
+        if (activeMoods.blushing) rimLight.color.setHex(0xf472b6);
+        else if (activeMoods.angry) rimLight.color.setHex(0xef4444);
+        else if (activeMoods.surprised) rimLight.color.setHex(0xfde047);
+        else if (activeMoods.shock) rimLight.color.setHex(0x8b5cf6);
+        else if (activeMoods.sad) rimLight.color.setHex(0x60a5fa);
+        else if (activeMoods.pout) rimLight.color.setHex(0x5eead4);
+        else if (activeMoods.love) rimLight.color.setHex(0xfb7185);
+        else if (activeMoods.smug) rimLight.color.setHex(0xfbbf24);
 
-        // Clean expressions (never double-close eyes!)
+        // Layers 4, 5 & 6: Facial Mood + Lip-Sync + Gaze/Blink (strictly separated!)
         resetExpressions(currentVrm);
-        let skipBlink = false;
-
-        if (isBlushingNow && currentState !== "speaking") {
-          setExpression(currentVrm, ["relaxed"], 0.45);
-          setExpression(currentVrm, ["ih"], 0.25);
-        } else if (isPoseNow && currentState !== "speaking") {
-          // Cute camera smile + playful wink!
-          setExpression(currentVrm, ["happy", "joy"], 0.55);
-          setExpression(currentVrm, ["blinkLeft"], 0.85);
-          setExpression(currentVrm, ["aa"], 0.22);
-          skipBlink = true;
-        } else if (isAngryNow && currentState !== "speaking") {
-          setExpression(currentVrm, ["angry"], 0.95);
-        } else if (currentState === "music") {
-          setExpression(currentVrm, ["happy", "joy"], 0.9);
-          skipBlink = true; // happy already closes eyes cutely!
-        } else if (isWinkNow && currentState !== "speaking") {
-          setExpression(currentVrm, ["happy", "joy"], 0.35);
-          setExpression(currentVrm, ["blinkLeft"], 0.95);
-          skipBlink = true;
-        } else if (isWaveNow && currentState !== "speaking") {
-          setExpression(currentVrm, ["happy", "joy"], 0.65);
-          setExpression(currentVrm, ["aa"], 0.22);
-        } else if (isHappyNow && currentState !== "speaking") {
-          setExpression(currentVrm, ["happy", "joy"], 0.95);
-          setExpression(currentVrm, ["aa"], 0.45);
-          skipBlink = true;
-        } else if (isReachNow && currentState !== "speaking") {
-          setExpression(currentVrm, ["relaxed"], 0.45);
-          setExpression(currentVrm, ["happy"], 0.30);
-          setExpression(currentVrm, ["oh"], 0.15);
-        } else if (isYawnNow && currentState !== "speaking") {
-          setExpression(currentVrm, ["blink"], 0.9);
-          setExpression(currentVrm, ["oh"], 0.65);
-          skipBlink = true;
-        } else if (currentState === "thinking") {
-          setExpression(currentVrm, ["oh"], 0.15);
-        } else if (currentState === "speaking") {
-          if (isAngryNow) setExpression(currentVrm, ["angry"], 0.65);
-          else if (isBlushingNow) setExpression(currentVrm, ["relaxed"], 0.25);
-          else if (isWinkNow) {
-            setExpression(currentVrm, ["blinkLeft"], 0.95);
-            skipBlink = true;
-          }
-          // Natural, clearly visible lip-sync (weighted toward open vowels aa/oh so VRoid mouth moves well)
-          lipTimer -= dt;
-          if (lipTimer <= 0) {
-            if (!lipPause && Math.random() < 0.18) {
-              lipPause = true;
-              lipTarget = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
-              lipTimer = 0.09 + Math.random() * 0.14;
-            } else {
-              lipPause = false;
-              const vowels = ["aa", "aa", "aa", "oh", "oh", "ee", "ou", "ih"];
-              const pick = vowels[Math.floor(Math.random() * vowels.length)];
-              const amp = 0.45 + Math.random() * 0.48;
-              lipTarget = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
-              lipTarget[pick] = amp;
-              lipTimer = 0.09 + Math.random() * 0.11;
-            }
-          }
-          // Subtle head nod while speaking
-          if (head) {
-            head.rotation.x += (Math.sin(t * 5.2) * 0.03) * 0.12;
-          }
-        } else {
-          lipTarget = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
-          lipTimer = 0;
-          lipPause = false;
-        }
-
-        // Smoothly glide vowel shapes so the mouth never snaps robotically
-        const lipLerp = Math.min(1, dt * 16.0);
-        for (const v of ["aa", "ih", "ou", "ee", "oh"]) {
-          lip[v] += (lipTarget[v] - lip[v]) * lipLerp;
-          if (lip[v] > 0.01) {
-            setExpression(currentVrm, [v], lip[v]);
-          }
-        }
-
-        // Natural blinking only when eyes are open
-        blinkTimer -= dt;
-        if (blinkTimer <= 0 && blinkPhase === 0) {
-          blinkPhase = 1;
-          blinkTimer = 2.6 + Math.random() * 2.8;
-        }
-        if (!skipBlink && blinkPhase > 0) {
-          blinkPhase -= dt * 8.0;
-          const bv = blinkPhase > 0 ? Math.sin(blinkPhase * Math.PI) : 0;
-          if (blinkPhase <= 0) blinkPhase = 0;
-          setExpression(currentVrm, ["blink"], bv);
-        }
+        const { skipBlink } = applyFacialMoodLayer(currentVrm, dt, t, activeMoods, effectiveState);
+        applyLipSyncLayer(currentVrm, dt, t, lipSyncActive);
+        applyBlinkAndGazeLayer(currentVrm, dt, t, head, activeMoods, effectiveState, skipBlink);
 
         currentVrm.update(dt);
       }
 
       controls.update();
       renderer.render(scene, camera);
+      const fMs = performance.now() - frameT0;
+      avgFrameMs = avgFrameMs ? (avgFrameMs * 0.9 + fMs * 0.1) : fMs;
     }
     animate();
   </script>

@@ -23,5 +23,179 @@
   "local": {
     "url": "http://localhost:11434/api/chat",
     "model": "qwen2.5:7b"
+  },
+  "audio": {
+    "primary_engine": "silero",
+    "allow_robotic_fallback": false,
+    "output_device": "auto",
+    "input_device": "auto",
+    "lip_sync_offset_ms": 0,
+    "tts_gain": 1.0,
+    "sfx_gain": 0.45,
+    "profiles": {
+      "mirel": {
+        "edge_voice": "ru-RU-SvetlanaNeural",
+        "silero_speaker": "xenia",
+        "rate": "-6%",
+        "pitch": "-2Hz",
+        "piper_length_scale": 1.06,
+        "resample_speed": 0.98,
+        "gain": 0.86,
+        "sapi_rate": -1
+      },
+      "kira": {
+        "edge_voice": "ru-RU-DariyaNeural",
+        "silero_speaker": "baya",
+        "rate": "+10%",
+        "pitch": "+6Hz",
+        "piper_length_scale": 0.92,
+        "resample_speed": 1.06,
+        "gain": 1.0,
+        "sapi_rate": 1
+      }
+    }
+  },
+  "screen_vision": {
+    "enabled": true,
+    "interval_sec": 12,
+    "monitor": "all",
+    "scale": 0.75,
+    "jpeg_quality": 75,
+    "dedup_by_hash": true,
+    "analyze_in_background": false,
+    "privacy_blocklist": [
+      "keepass",
+      "bitwarden",
+      "1password",
+      "lastpass",
+      "wallet",
+      "metamask",
+      "bank",
+      "банк",
+      "приват",
+      "монобанк",
+      "парол",
+      "password"
+    ]
+  },
+  "desktop_companion": {
+    "enabled": true,
+    "borderless": true,
+    "transparent": true,
+    "always_on_top": true,
+    "click_through": true,
+    "walk_enabled": false,
+    "screen_walk": {
+      "patrol_mode": "fixed",
+      "patrol_speed_px": 0,
+      "pause_interval_sec": 0,
+      "pause_duration_sec": 0,
+      "monitor_bind": "active"
+    }
+  },
+  "overlay": {
+    "desktop_overlay": true,
+    "framing_preset": "half_body",
+    "height_fraction": 0.60,
+    "aspect_ratio": 0.64,
+    "margin_px": 20,
+    "framing_presets": {
+      "waist_up": {
+        "height_fraction": 0.50,
+        "cam_dist": 1.65,
+        "span_m": 0.80,
+        "top_pad": 0.08,
+        "emerge_drop": 0.58
+      },
+      "half_body": {
+        "height_fraction": 0.60,
+        "cam_dist": 2.18,
+        "span_m": 1.08,
+        "top_pad": 0.08,
+        "emerge_drop": 0.78
+      },
+      "full_body": {
+        "height_fraction": 0.70,
+        "cam_dist": 3.15,
+        "span_m": 1.64,
+        "top_pad": 0.09,
+        "emerge_drop": 0.94
+      }
+    },
+    "spawn_emerge_ms": 1400,
+    "transparency_fallback": true,
+    "fps": 45,
+    "render_scale": 1.0,
+    "hit_test_ms": 200,
+    "pat_throttle_ms": 60,
+    "max_pat_hearts": 8,
+    "pat_zone": {
+      "enabled": true,
+      "head_y_offset": 0.03,
+      "rub_threshold_px": 58,
+      "voice_cooldown_sec": 6.0
+    }
+  },
+  "signboard": {
+    "enabled": true,
+    "default_text": "Выпрями спину!",
+    "auto_hide_sec": 18
+  },
+  "reminders": {
+    "enabled": true,
+    "items": [
+      {
+        "id": "posture_break",
+        "time": "14:00",
+        "text": "Выпрями спину и попей воды!",
+        "repeat_daily": true,
+        "enabled": true
+      }
+    ]
+  },
+  "minecraft": {
+    "host": "localhost",
+    "port": 25565,
+    "username": "Mirel",
+    "version": "auto",
+    "mode": "companion_bot",
+    "event_cooldown_sec": 5.0
+  },
+  "system_control": {
+    "confirm_destructive": true,
+    "require_confirm_reboot": true,
+    "log_actions": true,
+    "scan_dirs": [
+      "~/Applications",
+      "~/Games",
+      "~/MirelProjects",
+      "~/Проекты",
+      "~/.local/bin"
+    ],
+    "web_fallbacks": {
+      "spotify": "https://open.spotify.com",
+      "youtube": "https://www.youtube.com",
+      "youtube music": "https://music.youtube.com",
+      "twitch": "https://www.twitch.tv",
+      "discord": "https://discord.com/app",
+      "telegram": "https://web.telegram.org",
+      "yandex music": "https://music.yandex.ru",
+      "notion": "https://www.notion.so"
+    }
+  },
+  "apps": {
+    "terminal": "",
+    "epic_games": "",
+    "music_player": "spotify"
+  },
+  "vad": {
+    "speech_end_silence_sec": 0.9,
+    "min_speech_sec": 0.45,
+    "echo_guard_sec": 0.5,
+    "base_threshold": 0.0095,
+    "barge_in_threshold": 0.042,
+    "barge_in_consecutive_chunks": 4,
+    "barge_in_cooldown_sec": 0.8,
+    "pre_roll_chunks": 6
   }
 }

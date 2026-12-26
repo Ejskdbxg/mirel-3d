@@ -44,17 +44,18 @@ if not exist ".venv\Scripts\python.exe" (
     python -m venv .venv
 )
 .venv\Scripts\python.exe -m pip install --upgrade pip
-.venv\Scripts\python.exe -m pip install requests edge-tts faster-whisper piper-tts sounddevice pillow pycaw comtypes
+.venv\Scripts\python.exe -m pip install numpy requests edge-tts faster-whisper piper-tts sounddevice pillow pycaw comtypes pyautogui PyQt6 PyQt6-WebEngine torch
 
-REM 5. Download local AI model qwen2.5:7b
-echo [5/5] Downloading local AI brain (qwen2.5:7b ~4.7 GB)...
+REM 5. Download local AI models (qwen2.5:7b + vision qwen2.5vl:3b)
+echo [5/5] Downloading local AI brain + vision (qwen2.5:7b + qwen2.5vl:3b)...
 where ollama >nul 2>&1
 if not errorlevel 1 (
     start "" /B ollama serve >nul 2>&1
     timeout /t 3 /nobreak >nul
     ollama pull qwen2.5:7b
+    ollama pull qwen2.5vl:3b
 ) else (
-    echo NOTE: Restart PC or open a new terminal and run: ollama pull qwen2.5:7b
+    echo NOTE: Restart PC or open a new terminal and run: ollama pull qwen2.5:7b ^&^& ollama pull qwen2.5vl:3b
 )
 
 echo.

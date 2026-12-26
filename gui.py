@@ -6,10 +6,14 @@
 """
 
 import subprocess
+import sys
 import tempfile
 import threading
 import tkinter as tk
+import wave
 from pathlib import Path
+
+IS_WINDOWS = sys.platform == "win32"
 
 from assistant import (
     extract_and_run_action,
@@ -218,27 +222,62 @@ class MirelApp:
             tmp = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
             self.rec_path = Path(tmp.name)
             tmp.close()
-            self.rec_proc = subprocess.Popen(
-                ["pw-record", "--rate", "16000", "--channels", "1", "--format", "s16", str(self.rec_path)],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
+            if IS_WINDOWS:
+                import numpy as np
+                import sounddevice as sd
+
+                self._win_rec_stop = threading.Event()
+                self._win_rec_chunks = []
+
+                def _win_rec_worker():
+                    try:
+                        def _cb(indata, frames, time_info, status):
+                            self._win_rec_chunks.append(indata.copy())
+                        with sd.InputStream(samplerate=16000, channels=1, dtype="int16", callback=_cb):
+                            while not self._win_rec_stop.is_set():
+                                threading.Event().wait(0.05)
+                    except Exception:
+                        pass
+
+                self._win_rec_thread = threading.Thread(target=_win_rec_worker, daemon=True)
+                self._win_rec_thread.start()
+            else:
+                self.rec_proc = subprocess.Popen(
+                    ["pw-record", "--rate", "16000", "--channels", "1", "--format", "s16", str(self.rec_path)],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
             self.recording = True
             self.mic_btn.config(bg=REC_RED, fg="#ffffff", text="■")
             self._set_status("Слушаю…", REC_RED)
         else:
             self.recording = False
             self.mic_btn.config(bg=CARD_LIGHT, fg=ACCENT, text="🎙")
-            proc = self.rec_proc
-            self.rec_proc = None
-            if proc:
-                proc.terminate()
-                try:
-                    proc.wait(timeout=2)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
             wav_path = self.rec_path
             self.rec_path = None
+            if IS_WINDOWS:
+                if hasattr(self, "_win_rec_stop"):
+                    self._win_rec_stop.set()
+                if hasattr(self, "_win_rec_thread") and self._win_rec_thread:
+                    self._win_rec_thread.join(timeout=2.0)
+                chunks = getattr(self, "_win_rec_chunks", [])
+                if wav_path and chunks:
+                    import numpy as np
+                    pcm = np.concatenate(chunks, axis=0)
+                    with wave.open(str(wav_path), "wb") as wf:
+                        wf.setnchannels(1)
+                        wf.setsampwidth(2)
+                        wf.setframerate(16000)
+                        wf.writeframes(pcm.tobytes())
+            else:
+                proc = self.rec_proc
+                self.rec_proc = None
+                if proc:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=2)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
             threading.Thread(target=self._transcribe_and_send, args=(wav_path,), daemon=True).start()
 
     def _transcribe_and_send(self, wav_path):
@@ -270,7 +309,7 @@ class MirelApp:
                 self._set_status("Готова")
                 return
             self._append_msg("Ты", text, "user_tag", meta="голос")
-            self._process_message(text)
+            self._process_message(text, input_source="voice")
         except Exception as exc:
             self._append_msg(self.memory["assistant_name"], f"Ошибка микрофона: {exc}")
             self._set_status("Готова")
@@ -278,12 +317,14 @@ class MirelApp:
             if wav_path:
                 wav_path.unlink(missing_ok=True)
 
-    def _process_message(self, user_text):
+    def _process_message(self, user_text, input_source="text"):
+        from assistant import _log_cmd
         self._set_status("Думаю…", "#a1a1aa")
         cmd_lower = user_text.lower()
         name = self.memory["assistant_name"]
+        _log_cmd("gui_entry", user_text, f"input={input_source} voice={self.voice_enabled}")
 
-        local_reply, should_exit = handle_local_command(user_text, self.memory, self.config)
+        local_reply, should_exit = handle_local_command(user_text, self.memory, self.config, input_source=input_source)
         if local_reply is not None:
             self._append_msg(self.memory["assistant_name"], local_reply, "bot_tag")
             if self.voice_enabled:
