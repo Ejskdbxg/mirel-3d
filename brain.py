@@ -150,12 +150,47 @@ def get_api_key(config):
     return os.environ.get("ASSISTANT_API_KEY") or config["api"].get("api_key", "").strip()
 
 
+_BUILTIN_GAME_KEYWORDS = (
+    # Linux / Proton / Wine / эмуляторы и игровые рантаймы
+    "steam_app_", "gamescope", "wine64-preloader", "proton", "sober", "prismlauncher", "modrinth",
+    # Шутеры / тактика / Battle Royale
+    "cs2", "csgo", "valorant", "fortnite", "apex", "r5apex", "overwatch", "pubg", "tslgame",
+    "rainbowsix", "warzone", "cod.exe", "battlefield", "escape from tarkov", "escapefromtarkov",
+    "helldivers2", "deep rock galactic", "fsd-win64", "payday", "left 4 dead", "l4d2", "tf2", "hl2",
+    "stalcraft", "warface", "dayz", "arma3", "rustclient", "squad",
+    # MOBA / стратегии
+    "dota2", "league of legends", "leagueclient", "leagueoflegends", "smite", "starcraft", "age of empires", "civilization", "hoi4", "eu4", "stellaris", "factorio", "satisfactory",
+    # Песочницы / выживание / кооп / хорроры
+    "minecraft", "javaw", "roblox", "terraria", "tmodloader", "valheim", "palworld", "enshrouded",
+    "subnautica", "the forest", "sonsoftheforest", "green hell", "raft", "dontstarve", "stardew valley",
+    "lethal company", "content warning", "phasmophobia", "devour", "backrooms", "repo.exe", "r.e.p.o",
+    "dead by daylight", "deadbydaylight", "friday the 13th", "outlast", "amnesia", "poppy playtime",
+    "fnaf", "buckshot roulette", "among us", "goose goose duck", "gang beasts", "peak.exe",
+    # RPG / экшн / гача / соулслайки
+    "cyberpunk", "eldenring", "darksouls", "sekiro", "armoredcore", "witcher3", "baldurs gate", "bg3",
+    "skyrim", "fallout", "starfield", "hogwartslegacy", "red dead redemption", "rdr2", "gta5", "gtav",
+    "genshin", "starrail", "honkai", "zenless", "wuthering", "client-win64-shipping",
+    "hollow knight", "silksong", "hades", "deadcells", "celeste", "undertale", "deltarune",
+    # Ритм / гонки / спорт / инди
+    "osu!", "geometry dash", "geometrydash", "muse dash", "beat saber", "beatsaber",
+    "rocketleague", "forza", "assetto", "eurotrucks2", "beamng", "easportsfc", "fifa", "nba2k",
+    "ultrakill", "doom", "cuphead", "isaac", "balatro", "slaythespire", "brawlhalla", "tekken", "streetfighter",
+)
+
+_NON_GAME_APP_IDS = (
+    "firefox", "chromium", "chrome", "brave", "opera", "vivaldi", "msedge",
+    "antigravity", "code", "kitty", "alacritty", "wezterm", "konsole", "foot",
+    "telegram", "vesktop", "discord", "obsidian", "dolphin", "spotify", "mirel",
+)
+
+
 def detect_running_game(config):
     """
     Проверяет, запущена ли сейчас игра (Linux: Niri + ps; Windows: tasklist).
     Возвращает имя совпадения (строку) или None.
     """
-    keywords = [k.lower() for k in config.get("game_keywords", [])]
+    cfg_kw = [str(k).strip().lower() for k in config.get("game_keywords", []) if str(k).strip() and str(k).strip().lower() != "osu"]
+    keywords = list(dict.fromkeys(cfg_kw + list(_BUILTIN_GAME_KEYWORDS)))
     if not keywords:
         return None
 
@@ -170,14 +205,17 @@ def detect_running_game(config):
             )
             if out.returncode == 0:
                 for line in out.stdout.lower().splitlines():
+                    proc_name = line.split(",")[0].strip('"')
+                    if any(ng in proc_name for ng in _NON_GAME_APP_IDS):
+                        continue
                     for kw in keywords:
-                        if kw in line:
-                            return line.split(",")[0].strip('"')
+                        if kw in proc_name:
+                            return proc_name
         except (OSError, subprocess.SubprocessError):
             pass
         return None
 
-    # 1. Проверяем открытые окна в Niri (Linux)
+    # 1. Проверяем открытые окна в Niri (Linux), исключая браузеры/терминалы/мессенджеры
     try:
         win_out = subprocess.run(
             ["niri", "msg", "-j", "windows"],
@@ -191,6 +229,8 @@ def detect_running_game(config):
             for w in windows:
                 app_id = str(w.get("app_id", "")).lower()
                 title = str(w.get("title", "")).lower()
+                if any(ng in app_id for ng in _NON_GAME_APP_IDS):
+                    continue
                 for kw in keywords:
                     if kw in app_id or kw in title:
                         return w.get("title") or w.get("app_id") or kw
@@ -209,9 +249,12 @@ def detect_running_game(config):
         if ps_out.returncode == 0:
             procs = ps_out.stdout.lower().splitlines()
             for proc in procs:
+                p = proc.strip()
+                if not p or any(ng in p for ng in _NON_GAME_APP_IDS):
+                    continue
                 for kw in keywords:
-                    if kw in proc:
-                        return proc.strip()
+                    if kw in p:
+                        return p
     except (OSError, subprocess.SubprocessError):
         pass
 
