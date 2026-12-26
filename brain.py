@@ -442,10 +442,12 @@ def _find_local_vision_model(config):
 
 def _ask_ollama_vision(prompt, sys_text, img_b64, config):
     """Локальный фолбэк зрения через Ollama /api/chat с картинкой (бесплатно и без лимитов)."""
+    import time as _t
     vmodel = _find_local_vision_model(config)
     if not vmodel:
         return None
     url = config.get("local", {}).get("url", "http://localhost:11434/api/chat")
+    t0 = _t.perf_counter()
     try:
         r = requests.post(
             url,
@@ -460,17 +462,20 @@ def _ask_ollama_vision(prompt, sys_text, img_b64, config):
             },
             timeout=45.0,
         )
+        elapsed_ms = int((_t.perf_counter() - t0) * 1000)
         if r.ok:
             txt = r.json().get("message", {}).get("content", "").strip()
             if txt:
-                _log_vision(f"OK local_ollama model={vmodel} reply={txt[:140]!r}")
+                _log_vision(f"OK source=ollama model={vmodel} elapsed_ms={elapsed_ms} reply={txt[:140]!r}")
                 return txt
+        _log_vision(f"skip source=ollama model={vmodel} elapsed_ms={elapsed_ms} reason=empty_or_http_{r.status_code}")
     except Exception as exc:
-        _log_vision(f"local_ollama error ({vmodel}): {exc}")
+        elapsed_ms = int((_t.perf_counter() - t0) * 1000)
+        _log_vision(f"error source=ollama model={vmodel} elapsed_ms={elapsed_ms} reason={exc}")
     return None
 
 
-def ask_api_vision(prompt, image_path, config, memory=None, session_ctx=None, capture_info=None):
+def ask_api_vision(prompt, image_path, config, memory=None, session_ctx=None, capture_info=None, allow_local=True):
     """Отправляет скриншот всего экрана в vision-модель (OpenRouter free -> локальная Ollama -> метаданные окон)."""
     api_key = get_api_key(config)
 
@@ -502,7 +507,7 @@ def ask_api_vision(prompt, image_path, config, memory=None, session_ctx=None, ca
 
     # Приоритет локального зрения (Ollama qwen2.5vl:3b) — бесплатно и без лимитов OpenRouter 402/429
     sv_cfg = config.get("screen_vision", {})
-    if sv_cfg.get("prefer_local_vision", True) or config.get("mode") == "local":
+    if allow_local and (sv_cfg.get("prefer_local_vision", True) or config.get("mode") == "local"):
         local_rep = _ask_ollama_vision(full_prompt, sys_text, img_b64, config)
         if local_rep:
             return local_rep, "ollama · экран"
@@ -534,6 +539,7 @@ def ask_api_vision(prompt, image_path, config, memory=None, session_ctx=None, ca
                     f"Sending frame source={cap_src} size={img_kb:.1f}KB hash={cap_hash} "
                     f"mime={mime} model={model_id}"
                 )
+                t_api = _t.perf_counter()
                 response = requests.post(
                     config["api"]["base_url"],
                     headers={
@@ -567,26 +573,30 @@ def ask_api_vision(prompt, image_path, config, memory=None, session_ctx=None, ca
                 response.raise_for_status()
                 data = response.json()
                 reply = data["choices"][0]["message"]["content"].strip()
-                _log_vision(f"OK source={cap_src} hash={cap_hash} model={model_id} reply={reply[:140]!r}")
+                api_ms = int((_t.perf_counter() - t_api) * 1000)
+                _log_vision(f"OK source=api cap={cap_src} hash={cap_hash} model={model_id} elapsed_ms={api_ms} reply={reply[:140]!r}")
                 return reply, "api · экран"
             except Exception as exc:
                 last_err = f"{model_id}: {exc}"
-                _log_vision(f"ERROR {last_err}")
+                _log_vision(f"error source=api model={model_id} reason={exc}")
 
-    # Фолбэк №1: локальная vision-модель в Ollama (если установлена)
-    local_reply = _ask_ollama_vision(full_prompt, sys_text, img_b64, config)
-    if local_reply:
-        return local_reply, "local · экран"
+    # Фолбэк №1: локальная vision-модель в Ollama (если разрешена)
+    if allow_local:
+        local_reply = _ask_ollama_vision(full_prompt, sys_text, img_b64, config)
+        if local_reply:
+            return local_reply, "ollama · экран"
 
-    # Фолбэк №2: честная сводка по реальным метаданным окон Niri без падения
+    # Фолбэк №2: честная сводка по реальным метаданным окон Niri/Windows без падения
     if isinstance(session_ctx, dict) and (session_ctx.get("active_window") or session_ctx.get("open_windows")):
         act = session_ctx.get("active_window") or "рабочий стол"
         wins = ", ".join((session_ctx.get("open_windows") or [])[:5])
         msg = f"Облачное зрение сейчас на лимите ({last_err or 'cooldown'}), но по окнам вижу: сейчас открыто {act}."
         if wins:
             msg += f" На фоне также: {wins}."
-        return msg, "local · окна"
+        _log_vision(f"fallback source=windows active={act!r} reason={last_err or 'local_disabled_or_unavailable'}")
+        return msg, "windows · окна"
 
+    _log_vision(f"error source=none reason={last_err or 'vision_unavailable'}")
     return f"Не получилось рассмотреть экран: {last_err or 'все vision-модели на лимите'}", "none"
 
 

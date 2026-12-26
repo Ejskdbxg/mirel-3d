@@ -1356,7 +1356,7 @@ def prepare_audio_float32(pcm_or_float):
     if rms < 0.004 or peak < 0.018:
         return np.array([], dtype=np.float32)
     if peak < 0.7:
-        gain = min(4.0, 0.85 / peak)
+        gain = min(6.0, 0.85 / peak)
         audio = np.clip(audio * gain, -1.0, 1.0)
     return audio
 
@@ -1394,14 +1394,14 @@ def transcribe_audio(audio):
     segments, _ = model.transcribe(
         audio,
         language="ru",
-        beam_size=1,
-        best_of=1,
+        beam_size=4,
+        best_of=2,
         temperature=0.0,
         no_speech_threshold=0.55,
         repetition_penalty=1.15,
         no_repeat_ngram_size=3,
         vad_filter=True,
-        vad_parameters={"min_silence_duration_ms": 350},
+        vad_parameters={"min_silence_duration_ms": 500, "speech_pad_ms": 300},
         initial_prompt=WHISPER_PROMPT,
         condition_on_previous_text=False,
     )

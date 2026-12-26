@@ -486,11 +486,14 @@ class MirelWorker:
                     self._last_open_windows = []
                     self._last_screen_note = ""
                     self._last_frame_hash = ""
-                    _log_screen("Privacy blocklist matched, skipping desktop capture")
+                    _log_screen("skip reason=privacy_blocklist")
                 else:
-                    if session_ctx.get("active_window"):
-                        self._last_active_window = session_ctx["active_window"]
-                        self._record_screen_timeline(self._last_active_window, "")
+                    prev_active = self._last_active_window
+                    active_now = str(session_ctx.get("active_window") or "").strip()
+                    active_changed = bool(active_now and active_now != prev_active)
+                    if active_now:
+                        self._last_active_window = active_now
+                        self._record_screen_timeline(active_now, "")
                     self._last_open_windows = session_ctx.get("open_windows") or []
                     tmp_path = Path(tempfile.gettempdir()) / "mirel_live_frame.jpg"
                     cap = capture_screen_detailed(
@@ -502,20 +505,29 @@ class MirelWorker:
                     )
                     if cap.get("ok"):
                         fhash = cap.get("hash", "")
-                        if dedup_hash and fhash and fhash == self._last_frame_hash:
+                        hash_changed = bool(fhash and fhash != self._last_frame_hash)
+                        if dedup_hash and not active_changed and not hash_changed:
                             _log_screen(
-                                f"capture source={cap['source']} size={cap['size_bytes']}B "
-                                f"hash={fhash} dup_skip=True"
+                                f"skip reason=static_screen source={cap['source']} size={cap['size_bytes']}B "
+                                f"hash={fhash} active={active_now!r}"
                             )
                         else:
                             self._last_frame_hash = fhash
                             self._last_frame_path = tmp_path
                             _log_screen(
                                 f"capture source={cap['source']} size={cap['size_bytes']}B "
-                                f"hash={fhash} dup_skip=False active={self._last_active_window!r} "
-                                f"open_windows={self._last_open_windows[:6]}"
+                                f"hash={fhash} active_changed={active_changed} hash_changed={hash_changed} "
+                                f"active={self._last_active_window!r} open_windows={self._last_open_windows[:6]}"
                             )
-                            if analyze_bg and not self.busy:
+                            running_game = self._cached_game or detect_running_game(self.config)
+                            if not analyze_bg:
+                                _log_screen("skip reason=analyze_in_background_false")
+                            elif self.busy:
+                                _log_screen("skip reason=worker_busy")
+                            elif running_game:
+                                _log_screen(f"skip source=ollama reason=game_running game={running_game!r}")
+                            else:
+                                t_bg = time.perf_counter()
                                 try:
                                     note, src = ask_api_vision(
                                         "Опиши кратко (1–2 предложения) весь рабочий стол и конкретные открытые программы/вкладки, которые видишь на экране.",
@@ -524,17 +536,21 @@ class MirelWorker:
                                         memory=self.memory,
                                         session_ctx=session_ctx,
                                         capture_info=cap,
+                                        allow_local=True,
                                     )
+                                    bg_ms = int((time.perf_counter() - t_bg) * 1000)
+                                    _log_screen(f"bg_vision source={src!r} elapsed_ms={bg_ms} active={self._last_active_window!r}")
                                     if src != "none" and note:
                                         self._last_screen_note = note
                                         self._record_screen_timeline(self._last_active_window, note)
                                         self._maybe_proactive_hint(note, self._last_active_window)
                                 except Exception as exc:
-                                    _log_screen(f"bg vision error (using window metadata): {exc}")
+                                    bg_ms = int((time.perf_counter() - t_bg) * 1000)
+                                    _log_screen(f"error source=bg_vision elapsed_ms={bg_ms} reason={exc}")
                     else:
                         _log_screen(
-                            f"capture failed source={cap.get('source')} error={cap.get('error')!r}, "
-                            f"fallback active={self._last_active_window!r}"
+                            f"skip reason=capture_failed source={cap.get('source')} error={cap.get('error')!r} "
+                            f"fallback_active={self._last_active_window!r}"
                         )
             threading.Event().wait(interval)
 
