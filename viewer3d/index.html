@@ -3071,7 +3071,7 @@
         }
       }
       function stepFx() {
-        if ((!snowActive && sparks.length === 0) || document.hidden || gamingSafeMode) {
+        if ((!snowActive && sparks.length === 0) || document.hidden || gamingSafe) {
           ctx.clearRect(0, 0, cvs.width, cvs.height);
           if (!snowActive && sparks.length === 0) {
             cvs.style.display = "none";
