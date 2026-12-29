@@ -62,6 +62,7 @@
     "input_device": "auto",
     "mic_muted": false,
     "mute_hotkey": "Ctrl+Shift+M",
+    "auto_wake_in_call": true,
     "dnd_mode": false,
     "lip_sync_offset_ms": 0,
     "tts_gain": 1.0,
@@ -249,5 +250,21 @@
     "cache_ttl_seconds": 180,
     "credentials_path": "data/google_calendar_credentials.json",
     "token_path": "data/google_calendar_token.json"
+  },
+  "macros": {
+    "gaming": {
+      "apps": ["discord", "steam"],
+      "volume": 75
+    },
+    "sleep": {
+      "pause_music": true,
+      "brightness": 25,
+      "mute_mic": true
+    },
+    "work": {
+      "apps": ["code"],
+      "volume": 35,
+      "pause_music": true
+    }
   }
 }

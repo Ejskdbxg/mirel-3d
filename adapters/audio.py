@@ -505,3 +505,49 @@ def get_music_beat_state(gaming_safe=False, silence_ttl_sec=MUSIC_SILENCE_TTL_SE
 
     _smoothed_beat = 0.55 * _smoothed_beat + 0.45 * max(0.0, min(1.0, float(target_e)))
     return True, round(float(_smoothed_beat), 3)
+
+
+_CALL_APP_TOKENS = ("discord", "vesktop", "venmic", "zoom", "teams", "skype", "mumble", "teamspeak")
+
+
+def is_voice_call_active():
+    """
+    Определяет, идёт ли сейчас голосовой звонок / войсчат (Discord, Vesktop, Zoom, Teams и т.д.).
+    На Linux проверяет активные source-outputs в PipeWire/PulseAudio, на Windows — аудиосессии pycaw.
+    """
+    if IS_WINDOWS:
+        try:
+            from pycaw.pycaw import AudioUtilities, IAudioMeterInformation
+            for sess in AudioUtilities.GetAllSessions():
+                proc = getattr(sess, "Process", None)
+                if not proc:
+                    continue
+                pname = (proc.name() or "").lower()
+                if any(tok in pname for tok in _CALL_APP_TOKENS):
+                    try:
+                        meter = sess._ctl.QueryInterface(IAudioMeterInformation)
+                        if float(meter.GetPeakValue()) > 0.005:
+                            return True, pname
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+        return False, ""
+
+    if not shutil.which("pactl"):
+        return False, ""
+    try:
+        res = subprocess.run(["pactl", "list", "source-outputs"], capture_output=True, text=True, timeout=1.2, check=False)
+        if res.returncode != 0:
+            return False, ""
+        blocks = res.stdout.split("Source Output #")
+        for blk in blocks[1:]:
+            if "Corked: yes" in blk:
+                continue
+            low = blk.lower()
+            for tok in _CALL_APP_TOKENS:
+                if tok in low:
+                    return True, tok
+    except Exception:
+        pass
+    return False, ""

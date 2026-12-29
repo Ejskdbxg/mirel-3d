@@ -120,6 +120,9 @@ class MirelWorker:
         self._cu_stop_event = threading.Event()
         self.wake_only = False
         self.awake_until = 0.0
+        self._call_active_cached = False
+        self._call_app_cached = ""
+        self._call_check_ts = 0.0
         self.busy = False
         self.focus_until = 0.0
         self.word_game_active = False
@@ -429,6 +432,8 @@ class MirelWorker:
                 if self.busy or is_speaking() or self.watch_enabled:
                     self._last_active_ts = time.time()
                 continue
+            if self._is_call_active():
+                continue
             # Проверка Google Calendar (read-only): напоминание о ближайшем событии и DND перед созвоном
             cal_soon = False
             try:
@@ -573,9 +578,9 @@ class MirelWorker:
 
     def _maybe_proactive_hint(self, note, active_win=""):
         """Редкая умная проактивность: мягко предлагает помощь только при явной ошибке на экране (без спама и не в играх)."""
-        if not self.thoughts_enabled or self.busy or is_speaking() or self.rec_proc is not None or self.watch_enabled:
+        if not self.thoughts_enabled or self.busy or is_speaking() or self.rec_proc is not None or self.watch_enabled or self.dnd_mode:
             return
-        if self._cached_game or self.fear_level >= 0.25 or self._is_music_playing():
+        if self._cached_game or self.fear_level >= 0.25 or self._is_music_playing() or self._is_call_active():
             return
         now_ts = time.time()
         if (now_ts - self._last_proactive_ts) < 300.0:
@@ -689,7 +694,7 @@ class MirelWorker:
     def _on_desktop_notification(self, app_name, summary, body):
         """Мягко озвучивает входящее уведомление (Telegram/Discord/система), если не идёт фокус или игра-хоррор."""
         import time as _t
-        if not self.notify_voice_enabled or self.dnd_mode or self.busy or is_speaking():
+        if not self.notify_voice_enabled or self.dnd_mode or self.busy or is_speaking() or self._is_call_active():
             return
         if self.fear_level >= 0.25 or _t.time() < getattr(self, "focus_until", 0.0):
             return
@@ -1894,6 +1899,25 @@ class MirelWorker:
         norm = re.sub(r"^(?:кира|эй|пожалуйста|плиз)[,\s]+", "", norm).strip()
         return bool(self._STRICT_QUIT_RE.match(norm))
 
+    def _is_call_active(self):
+        """Кешированная (8с) проверка активного звонка/войса (Discord, Vesktop, Zoom, Teams)."""
+        import time as _t
+        now = _t.monotonic()
+        if (now - getattr(self, "_call_check_ts", 0.0)) < 8.0:
+            return bool(getattr(self, "_call_active_cached", False))
+        self._call_check_ts = now
+        try:
+            from adapters.audio import is_voice_call_active
+            active, app_tok = is_voice_call_active()
+            prev = getattr(self, "_call_active_cached", False)
+            self._call_active_cached = bool(active)
+            self._call_app_cached = app_tok or ""
+            if active != prev:
+                self._log_mic_state(reason=f"call_active={active} app={self._call_app_cached or '-'}")
+            return bool(active)
+        except Exception:
+            return False
+
     def _route_wake_utterance(self, raw_text, now_ts=None):
         """
         Разбирает входящую голосовую реплику относительно wake word «Мирель» и окна awake_until.
@@ -1921,9 +1945,11 @@ class MirelWorker:
         rem = max(0.0, self.awake_until - now)
         if self._STRICT_QUIT_RE.match(norm):
             return "quit", str(raw_text or "").strip(), rem
-        if self.wake_only and rem <= 0.0:
+        call_guard = bool(self.config.get("audio", {}).get("auto_wake_in_call", True)) and self._is_call_active()
+        need_wake = bool(self.wake_only or call_guard)
+        if need_wake and rem <= 0.0:
             return "ignore", "", 0.0
-        if self.wake_only and rem > 0.0:
+        if need_wake and rem > 0.0:
             self.awake_until = now + wake_win
             rem = wake_win
         return "chat", str(raw_text or "").strip(), rem
@@ -2069,6 +2095,9 @@ class MirelWorker:
             emit({"event": "msg", "sender": "Ты", "text": text, "meta": "голос"})
             # Запускаем обработку в текущем потоке, но сразу возвращаемся к слушанию (barge-in во время речи!)
             self.handle_text(routed_text, input_source="voice")
+            if any(p in routed_text.lower() for p in ("я спать", "иду спать", "пора спать", "спокойной ночи")):
+                if self.config.get("macros", {}).get("sleep", {}).get("mute_mic", True):
+                    self.set_mic_muted(True, reason="macro_sleep")
 
         self.mic_active = False
         emit({"event": "mic", "active": False})

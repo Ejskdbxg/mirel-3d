@@ -2030,6 +2030,52 @@ def handle_local_command(text, memory, config, input_source="text"):
         start_timer(mins * 60, f"Время перерыва! Ты отлично поработал {mins} минут, отдохни 5 минут.", name=name)
         return f"Режим фокуса на {mins} мин запущен! Громкость поставила на 25%. Когда время выйдет — позову на перерыв.", False
 
+    # --- СЦЕНАРИИ / МАКРОСЫ ОДНОЙ ФРАЗОЙ ---
+    def _run_macro(macro_key, default_cfg):
+        macros = config.get("macros", {}) if isinstance(config.get("macros"), dict) else {}
+        mcfg = dict(default_cfg)
+        if isinstance(macros.get(macro_key), dict):
+            mcfg.update(macros[macro_key])
+        actions_done = []
+        if mcfg.get("pause_music"):
+            media_action("pause", intent_label="macro_pause")
+            actions_done.append("поставила музыку на паузу")
+        if mcfg.get("volume") is not None:
+            try:
+                vol = max(0, min(100, int(mcfg["volume"])))
+                set_volume(vol)
+                actions_done.append(f"громкость {vol}%")
+            except Exception:
+                pass
+        if mcfg.get("brightness") is not None:
+            try:
+                from system_control import set_brightness
+                br = max(5, min(100, int(mcfg["brightness"])))
+                set_brightness(br)
+                actions_done.append(f"яркость {br}%")
+            except Exception:
+                pass
+        for app_name in (mcfg.get("apps") or []):
+            try:
+                launch_app(str(app_name))
+                actions_done.append(f"запустила {app_name}")
+            except Exception:
+                pass
+        _log_cmd("macro", text, f"macro={macro_key} actions={actions_done}")
+        return actions_done
+
+    if any(p in cmd for p in ("я играть", "иду играть", "погнали играть", "режим геймера", "режим игры")):
+        done = _run_macro("gaming", {"apps": ["discord", "steam"], "volume": 75})
+        return f"Включаю игровой режим: {', '.join(done)}. Удачной катки!", False
+
+    if any(p in cmd for p in ("я спать", "иду спать", "пора спать", "спокойной ночи")):
+        done = _run_macro("sleep", {"pause_music": True, "brightness": 25, "mute_mic": True})
+        return f"Спокойной ночи! {', '.join(done).capitalize() if done else 'Отдыхай хорошо!'}", False
+
+    if any(p in cmd for p in ("я работать", "иду работать", "режим работы", "я учиться", "иду учиться", "режим учёбы", "режим учебы")):
+        done = _run_macro("work", {"apps": ["code"], "volume": 35, "pause_music": True})
+        return f"Включаю рабочий режим: {', '.join(done) if done else 'настроилась на фокус'}. Продуктивности!", False
+
     # --- ИГРОВЫЕ РЕЖИМЫ (Minecraft-бот и спокойная автоигра) ---
     if any(p in cmd for p in ("зайди в майн", "пошли в майн", "майн бот", "запусти майн бота", "подключись в майн")):
         from game_player import start_minecraft_bot
