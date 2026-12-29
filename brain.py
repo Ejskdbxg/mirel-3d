@@ -84,6 +84,44 @@ DEFAULT_DESKTOP_COMPANION_CFG = {
 }
 
 
+def _deep_merge_missing(dst, template):
+    """Рекурсивно добавляет отсутствующие ключи из template в dst, НЕ перезаписывая существующие настройки."""
+    added = []
+    if not isinstance(dst, dict) or not isinstance(template, dict):
+        return added
+    for k, v in template.items():
+        if k not in dst:
+            dst[k] = json.loads(json.dumps(v))
+            added.append(k)
+        elif isinstance(dst[k], dict) and isinstance(v, dict):
+            sub_added = _deep_merge_missing(dst[k], v)
+            added.extend(f"{k}.{sk}" for sk in sub_added)
+    return added
+
+
+def migrate_config_from_example(save_if_changed=True):
+    """Мягко мигрирует config.json новыми секциями из config.example.json без потери ключей пользователя."""
+    if not CONFIG_FILE.exists():
+        return []
+    tmpl_path = None
+    for cand in (BASE_DIR / "config.example.json", BUNDLE_DIR / "config.example.json"):
+        if cand.exists():
+            tmpl_path = cand
+            break
+    if not tmpl_path:
+        return []
+    try:
+        cfg = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+        tmpl = json.loads(tmpl_path.read_text(encoding="utf-8"))
+        added = _deep_merge_missing(cfg, tmpl)
+        if added and save_if_changed:
+            save_config(cfg)
+            _log_brain(f"config_migrated added_keys={added}")
+        return added
+    except Exception:
+        return []
+
+
 def load_config():
     if not CONFIG_FILE.exists():
         import shutil
@@ -91,6 +129,7 @@ def load_config():
             if cand.exists():
                 shutil.copy2(cand, CONFIG_FILE)
                 break
+    migrate_config_from_example(save_if_changed=True)
     with open(CONFIG_FILE, "r", encoding="utf-8") as file:
         cfg = json.load(file)
     perf = cfg.setdefault("performance", {})

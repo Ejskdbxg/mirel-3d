@@ -624,6 +624,16 @@
       user-select: none;
       animation: pat-float 0.95s ease-out forwards;
     }
+    #ny-fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 20;
+      display: none;
+    }
+    }
     @keyframes pat-float {
       0%   { opacity: 0.95; transform: translate(-50%, -50%) scale(0.7); }
       50%  { opacity: 1.0;  transform: translate(-50%, -88%) scale(1.15); }
@@ -664,6 +674,7 @@
   </div>
   <div id="canvas-wrap"></div>
 
+  <canvas id="ny-fx-canvas"></canvas>
   <div id="mic-mute-badge" title="Микрофон на паузе (Ctrl+Shift+M)">🎙✕ Микрофон выкл</div>
   <div id="art-card">
     <div class="art-head">
@@ -1984,6 +1995,10 @@
               clearTimeout(window.__mirelArtTimer);
               window.__mirelArtTimer = setTimeout(() => card.classList.remove("open"), 18000);
             }
+          } else if (ev.event === "new_year") {
+            if (typeof window.__mirelSetNewYearFX === "function") {
+              window.__mirelSetNewYearFX(Boolean(ev.snow), Boolean(ev.fireworks), Number(ev.flakes || 26));
+            }
           } else if (ev.event === "mic") {
             recording = Boolean(ev.active);
             if (micBtn) {
@@ -3014,6 +3029,97 @@
       avgFrameMs = avgFrameMs ? (avgFrameMs * 0.9 + fMs * 0.1) : fMs;
     }
     animate();
+
+    // Новогодний лёгкий 2D-оверлей (снег + салют в 00:00, автоматически ставится на паузу в gamingSafe)
+    (() => {
+      const cvs = document.getElementById("ny-fx-canvas");
+      if (!cvs) return;
+      const ctx = cvs.getContext("2d");
+      let snowActive = false;
+      let flakes = [];
+      let sparks = [];
+      let timer = null;
+
+      function resizeCvs() {
+        cvs.width = window.innerWidth || 400;
+        cvs.height = window.innerHeight || 600;
+      }
+      function initFlakes(count) {
+        resizeCvs();
+        const n = Math.max(8, Math.min(48, count || 26));
+        flakes = Array.from({ length: n }, () => ({
+          x: Math.random() * cvs.width,
+          y: Math.random() * cvs.height,
+          r: 1.5 + Math.random() * 2.4,
+          vy: 0.7 + Math.random() * 1.1,
+          vx: -0.35 + Math.random() * 0.7,
+          a: 0.35 + Math.random() * 0.45,
+        }));
+      }
+      function spawnFireworks() {
+        resizeCvs();
+        const colors = ["#fde047", "#f472b6", "#38bdf8", "#a78bfa", "#4ade80"];
+        for (let b = 0; b < 4; b++) {
+          const cx = cvs.width * (0.2 + Math.random() * 0.6);
+          const cy = cvs.height * (0.15 + Math.random() * 0.45);
+          const col = colors[b % colors.length];
+          for (let i = 0; i < 18; i++) {
+            const ang = (Math.PI * 2 * i) / 18;
+            const spd = 1.4 + Math.random() * 2.2;
+            sparks.push({ x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 42, col });
+          }
+        }
+      }
+      function stepFx() {
+        if ((!snowActive && sparks.length === 0) || document.hidden || gamingSafeMode) {
+          ctx.clearRect(0, 0, cvs.width, cvs.height);
+          if (!snowActive && sparks.length === 0) {
+            cvs.style.display = "none";
+            clearInterval(timer);
+            timer = null;
+          }
+          return;
+        }
+        if (cvs.width !== window.innerWidth || cvs.height !== window.innerHeight) resizeCvs();
+        ctx.clearRect(0, 0, cvs.width, cvs.height);
+        if (snowActive) {
+          for (const f of flakes) {
+            f.x += f.vx;
+            f.y += f.vy;
+            if (f.y > cvs.height + 6) { f.y = -6; f.x = Math.random() * cvs.width; }
+            if (f.x < -6) f.x = cvs.width + 6;
+            if (f.x > cvs.width + 6) f.x = -6;
+            ctx.fillStyle = `rgba(255,255,255,${f.a.toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const s = sparks[i];
+          s.x += s.vx;
+          s.y += s.vy;
+          s.vy += 0.04;
+          s.life -= 1;
+          ctx.fillStyle = s.col;
+          ctx.globalAlpha = Math.max(0, s.life / 42);
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          if (s.life <= 0) sparks.splice(i, 1);
+        }
+      }
+      window.__mirelSetNewYearFX = (snow, fireworks, count) => {
+        snowActive = Boolean(snow);
+        if (snowActive && flakes.length === 0) initFlakes(count);
+        if (fireworks) spawnFireworks();
+        if (snowActive || sparks.length > 0) {
+          cvs.style.display = "block";
+          if (!timer) timer = setInterval(stepFx, 45);
+        }
+      };
+    })();
   </script>
 </body>
 </html>

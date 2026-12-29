@@ -542,7 +542,7 @@ def is_voice_call_active():
             return False, ""
         blocks = res.stdout.split("Source Output #")
         for blk in blocks[1:]:
-            if "Corked: yes" in blk:
+            if "Corked: yes" in blk or "Mute: yes" in blk:
                 continue
             low = blk.lower()
             for tok in _CALL_APP_TOKENS:

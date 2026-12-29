@@ -1887,14 +1887,23 @@ def pull_github_updates():
             return _result(False, f"Не удалось обновиться с GitHub: {out[:200]}", "github_pull")
         new_head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=4, check=False).stdout.strip()
         _log_sys(f"action=github_pull status=ok branch={branch} out={out[:120]!r}")
+        migrated_keys = []
+        try:
+            from brain import migrate_config_from_example
+            migrated_keys = migrate_config_from_example(save_if_changed=True)
+        except Exception:
+            pass
         if old_head and new_head and old_head == new_head:
-            return _result(True, "У тебя уже стоит самая свежая версия Мирель!", "github_pull")
+            extra = f" Конфиг дополнен: {', '.join(migrated_keys)}." if migrated_keys else ""
+            return _result(True, f"У тебя уже стоит самая свежая версия Мирель!{extra}", "github_pull")
         changelog = ""
         if old_head and new_head:
             lg = subprocess.run(["git", "log", "--oneline", "-n", "3", f"{old_head}..{new_head}"], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=4, check=False)
             lines = [l.strip() for l in lg.stdout.splitlines() if l.strip()]
             if lines:
                 changelog = " Что нового: " + "; ".join(lines) + "."
+        if migrated_keys:
+            changelog += f" Новые настройки в config.json: {', '.join(migrated_keys)}."
         return _result(True, f"Обновила Мирель с GitHub ({branch})!{changelog}", "github_pull")
     except Exception as exc:
         return _result(False, f"Ошибка обновления с GitHub: {exc}", "github_pull", exc)

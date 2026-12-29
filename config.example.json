@@ -62,7 +62,7 @@
     "input_device": "auto",
     "mic_muted": false,
     "mute_hotkey": "Ctrl+Shift+M",
-    "auto_wake_in_call": true,
+    "auto_wake_in_call": false,
     "dnd_mode": false,
     "lip_sync_offset_ms": 0,
     "tts_gain": 1.0,
@@ -266,5 +266,11 @@
       "volume": 35,
       "pause_music": true
     }
+  },
+  "new_year": {
+    "enabled": true,
+    "snow_enabled": true,
+    "snow_flakes": 26,
+    "countdown_reminders": true
   }
 }

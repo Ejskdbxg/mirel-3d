@@ -408,20 +408,27 @@ class MirelWorker:
             )
 
     def idle_life_loop(self):
-        """Живые «мысли вслух» в стиле ИИ-стримерши, автосброс страха и новогодний триггер 00:00 1 января."""
+        """Живые «мысли вслух» в стиле ИИ-стримерши, автосброс страха и новогодний режим (снег/салют 00:00)."""
         import random
         import time
         last_ny_year = None
+        snow_pushed = False
         while True:
             threading.Event().wait(3.0)
             now_dt = datetime.now()
+            ny_cfg = self.config.get("new_year", {})
+            if ny_cfg.get("enabled", True) and ny_cfg.get("snow_enabled", True) and not snow_pushed:
+                if (now_dt.month == 12 and now_dt.day >= 28) or (now_dt.month == 1 and now_dt.day <= 7):
+                    snow_pushed = True
+                    emit({"event": "new_year", "snow": True, "fireworks": False, "flakes": int(ny_cfg.get("snow_flakes", 26) or 26)})
             if now_dt.month == 1 and now_dt.day == 1 and now_dt.hour == 0 and now_dt.minute == 0 and last_ny_year != now_dt.year:
                 last_ny_year = now_dt.year
                 name = self.memory.get("assistant_name", "Мирель")
                 ny_text = f"С Новым {now_dt.year} годом! Спасибо, что ты рядом — пусть этот год будет самым классным!"
+                emit({"event": "new_year", "snow": True, "fireworks": True, "flakes": int(ny_cfg.get("snow_flakes", 26) or 26)})
                 emit({"event": "mood", "mood": "wave"})
                 emit({"event": "msg", "sender": name, "text": ny_text, "meta": "праздник"})
-                if self.voice_enabled:
+                if self.voice_enabled and not self.dnd_mode:
                     self._say(ny_text, interrupt=True)
             # Если мост Minecraft молчит > 8 сек — мягко откатываемся к базовому оверлею
             if self.fear_level > 0.0 and (time.time() - self._last_fear_ts > 8.0):
@@ -1331,6 +1338,35 @@ class MirelWorker:
             emit({"event": "msg", "sender": name, "text": rep, "meta": "буфер"})
             if self.voice_enabled and not self.dnd_mode:
                 self._say(rep, interrupt=True)
+            return
+
+        if any(p in cmd_lower for p in ("сколько до нового года", "когда новый год", "новогодний режим", "включи снег", "новогодний снег")):
+            now_dt = datetime.now()
+            target_year = now_dt.year + 1 if (now_dt.month == 12 or (now_dt.month > 1)) else now_dt.year
+            ny_dt = datetime(target_year, 1, 1, 0, 0, 0)
+            diff = ny_dt - now_dt
+            total_sec = max(0, int(diff.total_seconds()))
+            days, rem_s = divmod(total_sec, 86400)
+            hours, rem_s = divmod(rem_s, 3600)
+            mins = rem_s // 60
+            ny_cfg = self.config.get("new_year", {})
+            emit({"event": "new_year", "snow": True, "fireworks": False, "flakes": int(ny_cfg.get("snow_flakes", 26) or 26)})
+            if days == 0 and hours == 0 and mins == 0:
+                msg = f"С Новым {target_year} годом! Салют и снег уже включены!"
+            else:
+                msg = f"До {target_year} года осталось {days} дн. {hours} ч. {mins} мин.! Включила новогодний снег на оверлее."
+            emit({"event": "mood", "mood": "happy"})
+            emit({"event": "msg", "sender": name, "text": msg, "meta": "новый год"})
+            if self.voice_enabled and not self.dnd_mode:
+                self._say(msg, interrupt=True, mood="happy")
+            return
+
+        if any(p in cmd_lower for p in ("выключи снег", "убери снег", "стоп снег")):
+            emit({"event": "new_year", "snow": False, "fireworks": False})
+            msg = "Убрала снег с экрана."
+            emit({"event": "msg", "sender": name, "text": msg, "meta": "новый год"})
+            if self.voice_enabled and not self.dnd_mode:
+                self._say(msg, interrupt=True)
             return
 
         if any(
