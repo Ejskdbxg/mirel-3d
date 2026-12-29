@@ -100,7 +100,7 @@ echo set "HF_HOME=%HF_DIR%">> "%TARGET_DIR%\mirel_env.bat"
 echo set "TORCH_HOME=%TORCH_DIR%">> "%TARGET_DIR%\mirel_env.bat"
 echo set "PIP_CACHE_DIR=%PIP_DIR%">> "%TARGET_DIR%\mirel_env.bat"
 
-REM 1. Find REAL Python (skip WindowsApps Microsoft Store stub) or install Python 3.12
+REM 1. Find compatible Python 3.11/3.12 (required for torch, PyQt6, onnxruntime, av) or install 3.12
 set "PY_EXE="
 for %%P in (
     "%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
@@ -115,7 +115,7 @@ if not defined PY_EXE (
         if not defined PY_EXE (
             echo %%I | findstr /I "WindowsApps" >nul
             if errorlevel 1 (
-                "%%I" -c "import sys" >nul 2>&1
+                "%%I" -c "import sys; raise SystemExit(0 if sys.version_info[:2] in ((3,11),(3,12)) else 1)" >nul 2>&1
                 if not errorlevel 1 set "PY_EXE=%%I"
             )
         )
@@ -128,13 +128,13 @@ if not defined PY_EXE (
     )
 )
 if not defined PY_EXE (
-    py -3 -c "import sys" >nul 2>&1
+    py -3.11 -c "import sys" >nul 2>&1
     if not errorlevel 1 (
-        for /f "delims=" %%I in ('py -3 -c "import sys; print(sys.executable)" 2^>nul') do set "PY_EXE=%%I"
+        for /f "delims=" %%I in ('py -3.11 -c "import sys; print(sys.executable)" 2^>nul') do set "PY_EXE=%%I"
     )
 )
 if not defined PY_EXE (
-    echo [1/5] Real Python not found ^(WindowsApps stub ignored^). Installing Python 3.12 via winget...
+    echo [1/5] Compatible Python 3.12 not found. Installing Python 3.12 via winget...
     winget install -e --id Python.Python.3.12 --accept-package-agreements --accept-source-agreements
     for %%P in (
         "%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
@@ -144,14 +144,13 @@ if not defined PY_EXE (
     )
 )
 if not defined PY_EXE (
-    echo ERROR: Real Python was not found!
-    echo Install Python 3.12 from https://www.python.org/downloads/ ^(check "Add python.exe to PATH"^)
+    echo ERROR: Python 3.12 is required for onnxruntime/torch/PyQt6!
+    echo Download Python 3.12.x from https://www.python.org/downloads/ ^(check Add to PATH^) and re-run.
     pause
     exit /b 1
 )
 for %%D in ("%PY_EXE%") do set "PATH=%%~dpD;%%~dpDScripts;%PATH%"
-echo [1/5] Python found: %PY_EXE%
-
+echo [1/5] Compatible Python found: %PY_EXE%
 REM 2. Check / install Ollama
 where ollama >nul 2>&1
 if errorlevel 1 (
@@ -179,6 +178,13 @@ if not exist memory.json if exist memory.example.json copy /Y memory.example.jso
 
 REM 4. Create venv and install Python libraries
 echo [4/5] Installing Python packages on %DRIVE%: (this may take 1-3 minutes)...
+if exist ".venv\Scripts\python.exe" (
+    ".venv\Scripts\python.exe" -c "import sys; raise SystemExit(0 if sys.version_info[:2] in ((3,11),(3,12)) else 1)" >nul 2>&1
+    if errorlevel 1 (
+        echo [INFO] Removing incompatible .venv ^(need Python 3.11/3.12^)...
+        rmdir /s /q ".venv" >nul 2>&1
+    )
+)
 if not exist ".venv\Scripts\python.exe" (
     if exist ".venv" rmdir /s /q ".venv" >nul 2>&1
     "%PY_EXE%" -m venv .venv
