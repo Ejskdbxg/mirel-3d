@@ -155,9 +155,19 @@ if not exist memory.json if exist memory.example.json copy /Y memory.example.jso
 REM 4. Create venv and install Python libraries
 echo [4/5] Installing Python packages on %DRIVE%: (this may take 1-3 minutes)...
 if not exist ".venv\Scripts\python.exe" (
-    python -m venv .venv
+    if exist ".venv" rmdir /s /q ".venv" >nul 2>&1
+    "%PY_EXE%" -m venv .venv
     if errorlevel 1 (
-        echo ERROR: Failed to create Python virtual environment!
+        echo [WARN] Standard venv failed, retrying --without-pip + ensurepip...
+        if exist ".venv" rmdir /s /q ".venv" >nul 2>&1
+        "%PY_EXE%" -m venv --without-pip .venv
+        if not errorlevel 1 (
+            ".venv\Scripts\python.exe" -m ensurepip --upgrade
+        )
+    )
+    if not exist ".venv\Scripts\python.exe" (
+        echo ERROR: Failed to create Python virtual environment using "%PY_EXE%"!
+        echo Try installing Python 3.12 from python.org with "Add python.exe to PATH".
         pause
         exit /b 1
     )
