@@ -198,12 +198,19 @@ if not exist ".venv\Scripts\python.exe" (
     )
 )
 ".venv\Scripts\python.exe" -m pip install --upgrade pip
-".venv\Scripts\python.exe" -m pip install numpy requests edge-tts faster-whisper piper-tts sounddevice pillow pycaw comtypes pyautogui PyQt6 PyQt6-WebEngine torch
+".venv\Scripts\python.exe" -m pip install --prefer-binary numpy requests edge-tts sounddevice pillow pycaw comtypes pyautogui PyQt6 PyQt6-WebEngine torch
 if errorlevel 1 (
-    echo ERROR: Some Python packages failed to install. Check your internet connection.
+    echo ERROR: Core Python packages failed to install. Check your internet connection.
     pause
     exit /b 1
 )
+".venv\Scripts\python.exe" -m pip install --prefer-binary --only-binary av "av>=12.0.0" "faster-whisper>=1.1.0"
+if errorlevel 1 (
+    echo [WARN] faster-whisper with PyAV wheel failed, trying --no-deps fallback...
+    ".venv\Scripts\python.exe" -m pip install --prefer-binary ctranslate2 huggingface-hub tokenizers onnxruntime
+    ".venv\Scripts\python.exe" -m pip install --no-deps "faster-whisper>=1.1.0"
+)
+".venv\Scripts\python.exe" -m pip install --prefer-binary piper-tts >nul 2>&1
 
 set /p "BUILD_EXE=Build standalone mirel_3d.exe on %DRIVE%: right now? (y/n): "
 if /I "%BUILD_EXE%"=="y" (
