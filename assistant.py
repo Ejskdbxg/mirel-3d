@@ -869,30 +869,99 @@ def _open_uri(uri):
             threading.Thread(target=_bring_browser_to_active_workspace, daemon=True).start()
 
 
-def draft_message(platform, message_text):
-    """Копирует готовый текст в буфер обмена и открывает нужное приложение (Telegram / Discord)."""
-    copy_to_clipboard(message_text)
-    plat = platform.lower()
+def draft_message(platform, message_text, recipient=""):
+    """
+    Открывает Telegram / Discord, при наличии адресата находит чат (Ctrl+F / Ctrl+K),
+    вставляет сообщение и отправляет (или использует Telethon, если настроен).
+    """
+    msg_txt = str(message_text or "").strip()
+    rec_txt = str(recipient or "").strip()
+    if not msg_txt:
+        return "Не указан текст сообщения."
+
+    copy_to_clipboard(msg_txt)
+    plat = str(platform or "").lower()
     if "тг" in plat or "телег" in plat or "telegram" in plat:
-        app_key, app_name = "telegram", "Telegram"
+        app_key, app_name, search_hk = "telegram", "Telegram", "ctrl+f"
+        # Если настроен Telethon — отправляем напрямую через API
+        if rec_txt:
+            try:
+                import telegram_send
+                if telegram_send.is_configured():
+                    ok, status = telegram_send.send_message(rec_txt, msg_txt)
+                    if ok:
+                        _log_cmd("send_chat_message", msg_txt, f"platform=telegram via=telethon target={rec_txt!r}")
+                        return status
+            except Exception:
+                pass
     elif "дс" in plat or "дискорд" in plat or "discord" in plat:
-        app_key, app_name = "discord", "Discord"
+        app_key, app_name, search_hk = "discord", "Discord", "ctrl+k"
     else:
-        return f"Скопировала текст «{message_text}» в буфер обмена — просто вставь (Ctrl+V) куда нужно!"
+        return f"Скопировала текст «{msg_txt}» в буфер обмена — просто вставь (Ctrl+V) куда нужно!"
+
     launch_app(app_key)
-    return f"Скопировала «{message_text}» и открываю {app_name}. Выбери чат и нажми Ctrl+V!"
+
+    def _auto_type_and_send():
+        import time as _t
+        from system_control import focus_window, send_hotkey, type_text_input
+        _t.sleep(0.8)
+        focus_window("vesktop" if app_key == "discord" else app_key)
+        _t.sleep(0.35)
+        if rec_txt:
+            send_hotkey(search_hk)
+            _t.sleep(0.28)
+            type_text_input(rec_txt)
+            _t.sleep(0.65)
+            send_hotkey("Return")
+            _t.sleep(0.35)
+        res = type_text_input(msg_txt)
+        _t.sleep(0.18)
+        send_hotkey("Return")
+        _log_cmd("send_chat_message", msg_txt, f"platform={app_key} recipient={rec_txt!r} type_res={res!r}")
+
+    threading.Thread(target=_auto_type_and_send, daemon=True).start()
+    if rec_txt:
+        return f"Открываю {app_name}, ищу «{rec_txt}» и отправляю: «{msg_txt}»!"
+    return f"Открываю {app_name} и отправляю в активный чат: «{msg_txt}»!"
 
 
 def parse_draft_command(cmd, raw_text):
-    """Разбирает 'напиши в телеграм привет' или 'напиши в дискорд погнали играть'."""
-    m = re.match(
-        r"^(?:напиши|отправь)\s+(?:в|во)\s+(телеграм\w*|тг|telegram|дискорд\w*|дс|discord)\s+(.+)$",
-        raw_text.strip(),
+    """
+    Разбирает команды отправки сообщений:
+      - 'напиши в телеграм Деду Морозу: привет' -> ('telegram', 'привет', 'Деду Морозу')
+      - 'напиши Деду Морозу в тг привет' -> ('telegram', 'привет', 'Деду Морозу')
+      - 'напиши в дискорд погнали играть' -> ('discord', 'погнали играть', '')
+    """
+    raw = str(raw_text or "").strip()
+    plat_re = r"(телеграм\w*|тг|telegram|дискорд\w*|дс|discord)"
+
+    # Вариант 1: «напиши Деду Морозу в тг привет»
+    m1 = re.match(
+        rf"^(?:напиши|отправь|скинь)\s+(.+?)\s+(?:в|во)\s+{plat_re}[\s,:\-]+(.+)$",
+        raw,
         flags=re.IGNORECASE,
     )
-    if not m:
-        return None
-    return m.group(1), m.group(2).strip()
+    if m1:
+        return m1.group(2), m1.group(3).strip(), m1.group(1).strip()
+
+    # Вариант 2: «напиши в телеграм Деду Морозу: привет» (с разделителем : или —)
+    m2 = re.match(
+        rf"^(?:напиши|отправь|скинь)\s+(?:в|во)\s+{plat_re}\s+([^:\-\u2014]+?)\s*[:\-\u2014]\s*(.+)$",
+        raw,
+        flags=re.IGNORECASE,
+    )
+    if m2:
+        return m2.group(1), m2.group(3).strip(), m2.group(2).strip()
+
+    # Вариант 3: «напиши в телеграм привет» (в активный открытый чат)
+    m3 = re.match(
+        rf"^(?:напиши|отправь|скинь)\s+(?:в|во)\s+{plat_re}[\s,:\-]+(.+)$",
+        raw,
+        flags=re.IGNORECASE,
+    )
+    if m3:
+        return m3.group(1), m3.group(2).strip(), ""
+    return None
 
 
 def _focus_niri_window(app_hint):
@@ -1744,7 +1813,11 @@ def execute_ai_action(action, memory, user_text=""):
             return start_timer(parsed[0], parsed[1], name=name)
         return None
     elif act_type == "draft_message" and isinstance(value, dict):
-        return draft_message(str(value.get("platform", "telegram")), str(value.get("text", "")))
+        return draft_message(
+            str(value.get("platform", "telegram")),
+            str(value.get("text", "")),
+            recipient=str(value.get("recipient", "") or value.get("to", "")),
+        )
     elif act_type == "write_file" and value:
         return write_code_file(value)
     elif act_type == "install_app" and value:
@@ -2435,7 +2508,7 @@ def handle_local_command(text, memory, config, input_source="text"):
 
     draft = parse_draft_command(cmd, text)
     if draft:
-        return draft_message(draft[0], draft[1]), False
+        return draft_message(draft[0], draft[1], recipient=draft[2]), False
 
     parsed_timer = parse_timer_command(text)
     if parsed_timer:
