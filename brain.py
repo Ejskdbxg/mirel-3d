@@ -721,6 +721,31 @@ def is_ollama_online(config):
         return False
 
 
+def unload_ollama_models(reason="game_started"):
+    """Выгружает загруженные модели Ollama из VRAM (keep_alive: 0), чтобы не просаживать FPS в играх."""
+    unloaded = []
+    try:
+        ps = requests.get("http://127.0.0.1:11434/api/ps", timeout=1.5)
+        if not ps.ok:
+            return unloaded
+        models = [m.get("name") for m in ps.json().get("models", []) if m.get("name")]
+        for mname in models:
+            try:
+                requests.post(
+                    "http://127.0.0.1:11434/api/generate",
+                    json={"model": mname, "prompt": "", "keep_alive": 0, "stream": False},
+                    timeout=2.5,
+                )
+                unloaded.append(mname)
+            except requests.RequestException:
+                pass
+        if unloaded:
+            _log_brain(f"vram_release reason={reason} unloaded={unloaded}")
+    except requests.RequestException:
+        pass
+    return unloaded
+
+
 def ask_hybrid(messages, config):
     """
     Возвращает кортеж (ответ_текстом, источник).

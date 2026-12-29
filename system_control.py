@@ -2188,6 +2188,25 @@ def type_text_input(text):
 
 # ─── Буфер обмена ───
 
+def read_clipboard_raw():
+    """Возвращает сырой текст буфера обмена (Windows: Get-Clipboard; Linux: wl-paste/xclip)."""
+    try:
+        if IS_WINDOWS:
+            res = subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Clipboard"], capture_output=True, text=True, timeout=3, check=False)
+            return res.stdout.strip() if res.returncode == 0 else ""
+        if shutil.which("wl-paste"):
+            res = subprocess.run(["wl-paste", "--no-newline"], capture_output=True, text=True, timeout=2, check=False)
+            if res.returncode == 0 and res.stdout.strip():
+                return res.stdout.strip()
+        if shutil.which("xclip"):
+            res = subprocess.run(["xclip", "-o", "-selection", "clipboard"], capture_output=True, text=True, timeout=2, check=False)
+            if res.returncode == 0:
+                return res.stdout.strip()
+    except Exception:
+        pass
+    return ""
+
+
 def get_clipboard():
     try:
         if IS_WINDOWS:

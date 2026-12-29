@@ -914,9 +914,14 @@ class MirelWorker:
             self._cached_game = game
             self.send_mode()
 
-            # Автозапоминание игр (Linux и Windows)
+            # Автозапоминание игр и авто-выгрузка VRAM Ollama при старте игры (Linux и Windows)
             if game and game != last_game:
                 last_game = game
+                try:
+                    from brain import unload_ollama_models
+                    threading.Thread(target=unload_ollama_models, args=(f"game:{game}",), daemon=True).start()
+                except Exception:
+                    pass
                 known_games = self.memory.setdefault("user", {}).setdefault("games", [])
                 if game not in known_games:
                     known_games.append(str(game))
@@ -1298,6 +1303,34 @@ class MirelWorker:
                 self._say("Ура, смотрим вместе! Включай видео, я буду реагировать!")
             else:
                 emit({"event": "status", "text": "Готова", "kind": "idle"})
+            return
+
+        if any(p in cmd_lower for p in (
+            "переведи буфер", "переведи что я скопировал", "переведи, что я скопировал", "переведи скопированное",
+            "объясни ошибку из буфера", "объясни буфер", "что в буфере", "прочитай буфер", "прочитай что я скопировал",
+        )):
+            from system_control import read_clipboard_raw
+            clip_txt = read_clipboard_raw()
+            if not clip_txt:
+                msg = "Буфер обмена сейчас пуст."
+                emit({"event": "msg", "sender": name, "text": msg, "meta": "буфер"})
+                if self.voice_enabled and not self.dnd_mode:
+                    self._say(msg, interrupt=True)
+                return
+            is_translate = "перевед" in cmd_lower
+            is_explain = "ошибк" in cmd_lower or "объясн" in cmd_lower
+            if is_translate:
+                c_prompt = f"Переведи на естественный русский язык этот текст из буфера обмена (кратко и точно):\n{clip_txt[:1500]}"
+            elif is_explain:
+                c_prompt = f"Коротко (1–3 предложения) объясни суть этого текста/ошибки из буфера обмена и как починить:\n{clip_txt[:1500]}"
+            else:
+                c_prompt = f"Коротко перескажи или прочитай суть того, что скопировано в буфер обмена:\n{clip_txt[:1500]}"
+            rep, src = ask_hybrid([{"role": "system", "content": build_system_prompt(self.memory)}, {"role": "user", "content": c_prompt}], self.config)
+            if src == "none" or not rep:
+                rep = f"В буфере сейчас: {clip_txt[:180]}"
+            emit({"event": "msg", "sender": name, "text": rep, "meta": "буфер"})
+            if self.voice_enabled and not self.dnd_mode:
+                self._say(rep, interrupt=True)
             return
 
         if any(
