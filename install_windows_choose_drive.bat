@@ -100,32 +100,57 @@ echo set "HF_HOME=%HF_DIR%">> "%TARGET_DIR%\mirel_env.bat"
 echo set "TORCH_HOME=%TORCH_DIR%">> "%TARGET_DIR%\mirel_env.bat"
 echo set "PIP_CACHE_DIR=%PIP_DIR%">> "%TARGET_DIR%\mirel_env.bat"
 
-REM 1. Check / install Python 3.12
-where python >nul 2>&1
-if errorlevel 1 (
-    if exist "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" (
-        set "PATH=%LOCALAPPDATA%\Programs\Python\Python312;%LOCALAPPDATA%\Programs\Python\Python312\Scripts;%PATH%"
-    ) else if exist "C:\Program Files\Python312\python.exe" (
-        set "PATH=C:\Program Files\Python312;C:\Program Files\Python312\Scripts;%PATH%"
-    ) else (
-        echo [1/5] Python not found. Installing Python 3.12 via winget...
-        winget install -e --id Python.Python.312 --accept-package-agreements --accept-source-agreements
-        if exist "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" (
-            set "PATH=%LOCALAPPDATA%\Programs\Python\Python312;%LOCALAPPDATA%\Programs\Python\Python312\Scripts;%PATH%"
-        ) else if exist "C:\Program Files\Python312\python.exe" (
-            set "PATH=C:\Program Files\Python312;C:\Program Files\Python312\Scripts;%PATH%"
+REM 1. Find REAL Python (skip WindowsApps Microsoft Store stub) or install Python 3.12
+set "PY_EXE="
+for %%P in (
+    "%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
+    "%LOCALAPPDATA%\Programs\Python\Python311\python.exe"
+    "C:\Program Files\Python312\python.exe"
+    "C:\Program Files\Python311\python.exe"
+) do (
+    if not defined PY_EXE if exist %%P set "PY_EXE=%%~P"
+)
+if not defined PY_EXE (
+    for /f "delims=" %%I in ('where python 2^>nul') do (
+        if not defined PY_EXE (
+            echo %%I | findstr /I "WindowsApps" >nul
+            if errorlevel 1 (
+                "%%I" -c "import sys" >nul 2>&1
+                if not errorlevel 1 set "PY_EXE=%%I"
+            )
         )
     )
 )
-
-where python >nul 2>&1
-if errorlevel 1 (
-    echo ERROR: Python is still not found in PATH.
-    echo Close this window, reopen it, and run: %TARGET_DIR%\install_windows_choose_drive.bat
+if not defined PY_EXE (
+    py -3.12 -c "import sys" >nul 2>&1
+    if not errorlevel 1 (
+        for /f "delims=" %%I in ('py -3.12 -c "import sys; print(sys.executable)" 2^>nul') do set "PY_EXE=%%I"
+    )
+)
+if not defined PY_EXE (
+    py -3 -c "import sys" >nul 2>&1
+    if not errorlevel 1 (
+        for /f "delims=" %%I in ('py -3 -c "import sys; print(sys.executable)" 2^>nul') do set "PY_EXE=%%I"
+    )
+)
+if not defined PY_EXE (
+    echo [1/5] Real Python not found ^(WindowsApps stub ignored^). Installing Python 3.12 via winget...
+    winget install -e --id Python.Python.3.12 --accept-package-agreements --accept-source-agreements
+    for %%P in (
+        "%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
+        "C:\Program Files\Python312\python.exe"
+    ) do (
+        if not defined PY_EXE if exist %%P set "PY_EXE=%%~P"
+    )
+)
+if not defined PY_EXE (
+    echo ERROR: Real Python was not found!
+    echo Install Python 3.12 from https://www.python.org/downloads/ ^(check "Add python.exe to PATH"^)
     pause
     exit /b 1
 )
-echo [1/5] Python found!
+for %%D in ("%PY_EXE%") do set "PATH=%%~dpD;%%~dpDScripts;%PATH%"
+echo [1/5] Python found: %PY_EXE%
 
 REM 2. Check / install Ollama
 where ollama >nul 2>&1
