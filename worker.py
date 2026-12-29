@@ -107,11 +107,19 @@ class MirelWorker:
         self._screen_timeline = deque(maxlen=24)
         self._last_proactive_ts = 0.0
         self._last_proactive_sig = ""
+        self._last_doodle_ts = 0.0
+        self._seen_calendar_events = set()
+        audio_cfg = self.config.get("audio", {})
+        self.mic_muted = bool(audio_cfg.get("mic_muted", False))
+        self.dnd_mode = bool(audio_cfg.get("dnd_mode", False))
+        self.mute_hotkey = str(audio_cfg.get("mute_hotkey", "Ctrl+Shift+M") or "Ctrl+Shift+M")
+        self._log_mic_state("startup")
         self.thoughts_enabled = True
         self.notify_voice_enabled = True
         self.dictation_mode = False
         self._cu_stop_event = threading.Event()
         self.wake_only = False
+        self.awake_until = 0.0
         self.busy = False
         self.focus_until = 0.0
         self.word_game_active = False
@@ -165,6 +173,65 @@ class MirelWorker:
 
     def _schedule_relative_reminder(self, seconds, label):
         return self.reminders.add_relative_reminder(seconds, label)
+
+    def _log_mic_state(self, reason="info"):
+        line = f"[mic] state mic_muted={self.mic_muted} dnd_mode={self.dnd_mode} hotkey={self.mute_hotkey!r} reason={reason}"
+        print(line, file=sys.stderr, flush=True)
+        try:
+            log_p = Path(sys.executable).parent / "mirel.log" if getattr(sys, "frozen", False) else Path(__file__).parent / "mirel.log"
+            with open(log_p, "a", encoding="utf-8") as lf:
+                lf.write(f"[{time.strftime('%H:%M:%S')}] {line}\n")
+        except OSError:
+            pass
+
+    def _emit_mic_state(self, reason="update"):
+        emit({
+            "event": "mic_state",
+            "muted": bool(self.mic_muted),
+            "dnd": bool(self.dnd_mode),
+            "hotkey": self.mute_hotkey,
+            "reason": reason,
+        })
+
+    def set_mic_muted(self, muted, reason="manual", persist=True):
+        """Физически ставит на паузу / возобновляет захват микрофона и цикл STT/VAD."""
+        new_val = bool(muted)
+        prev = self.mic_muted
+        self.mic_muted = new_val
+        if persist:
+            try:
+                from brain import save_config
+                self.config.setdefault("audio", {})["mic_muted"] = new_val
+                save_config(self.config)
+            except Exception:
+                pass
+        if new_val:
+            self.mic_stop()
+        else:
+            if not self.mic_active:
+                self.mic_start(interrupt_speech=False)
+        self._emit_mic_state(reason=reason)
+        if prev != new_val or reason == "manual":
+            self._log_mic_state(reason=reason)
+        return self.mic_muted
+
+    def set_dnd_mode(self, enabled, reason="manual", persist=True):
+        """Полный DND: отключает микрофон, голос и проактивные рисунки/уведомления."""
+        self.dnd_mode = bool(enabled)
+        if persist:
+            try:
+                from brain import save_config
+                self.config.setdefault("audio", {})["dnd_mode"] = self.dnd_mode
+                save_config(self.config)
+            except Exception:
+                pass
+        if self.dnd_mode:
+            stop_speaking()
+            self.set_mic_muted(True, reason=f"dnd:{reason}", persist=persist)
+        else:
+            self._emit_mic_state(reason=f"dnd_off:{reason}")
+            self._log_mic_state(reason=f"dnd_off:{reason}")
+        return self.dnd_mode
 
     def _on_speech_lifecycle(self, ev_type, payload):
         """Синхронизирует рот строго с реальным стартом и концом воспроизведения TTS."""
@@ -358,9 +425,74 @@ class MirelWorker:
                 self.fear_level = 0.0
                 self.fear_trigger = "calm"
                 emit({"event": "fear", "level": 0.0, "state": "calm", "trigger": "timeout"})
-            if self.busy or is_speaking() or self.mic_active or self.watch_enabled:
-                self._last_active_ts = time.time()
+            if self.busy or is_speaking() or self.mic_active or self.watch_enabled or self.dnd_mode:
+                if self.busy or is_speaking() or self.watch_enabled:
+                    self._last_active_ts = time.time()
                 continue
+            # Проверка Google Calendar (read-only): напоминание о ближайшем событии и DND перед созвоном
+            cal_soon = False
+            try:
+                from adapters.calendar_google import check_event_soon
+                cal_soon, next_ev, mins_left = check_event_soon()
+                if cal_soon and next_ev and not self._cached_game and not self._is_privacy_blocked(self._last_active_window):
+                    ev_key = f"{next_ev.get('id') or next_ev.get('summary')}|{next_ev.get('start_ts')}"
+                    if ev_key not in self._seen_calendar_events:
+                        self._seen_calendar_events.add(ev_key)
+                        m_txt = max(1, int(round(mins_left or 1)))
+                        cal_msg = f"Напоминаю: через {m_txt} мин «{next_ev.get('summary', 'событие')}»."
+                        emit({"event": "msg", "sender": self.memory.get("assistant_name", "Мирель"), "text": cal_msg, "meta": "календарь"})
+                        if self.voice_enabled and not self.dnd_mode:
+                            self._say(cal_msg, interrupt=False)
+            except Exception:
+                pass
+            if cal_soon:
+                continue
+
+            # Не мешаем в полноэкранных приложениях / играх
+            is_fs = False
+            if sys.platform != "win32":
+                try:
+                    from adapters.wm_linux import get_wm_session_context
+                    is_fs = bool(get_wm_session_context().get("is_fullscreen", False))
+                except Exception:
+                    pass
+            if is_fs:
+                continue
+
+            # Автономное рисование от скуки (idle doodling)
+            doodle_cfg = self.config.get("doodle", {})
+            if doodle_cfg.get("enabled", True):
+                idle_need = max(30.0, float(doodle_cfg.get("idle_after_sec", 180) or 180))
+                doodle_cd = max(60.0, float(doodle_cfg.get("cooldown_sec", 600) or 600))
+                now_t = time.time()
+                if (
+                    (now_t - self._last_active_ts) >= idle_need
+                    and (now_t - self._last_doodle_ts) >= doodle_cd
+                    and not self._cached_game
+                    and not self._is_privacy_blocked(self._last_active_window)
+                ):
+                    self._last_doodle_ts = now_t
+                    try:
+                        from drawing_engine import generate_doodle
+                        art = generate_doodle(
+                            mood=random.choice(["happy", "love", "smug", "blushing"]),
+                            topic=self._last_screen_note[:32] if self._last_screen_note else "",
+                            max_items=int(doodle_cfg.get("max_gallery_items", 12) or 12),
+                        )
+                        brag = random.choice([
+                            f"Смотри, я тут от скуки нарисовала «{art['title']}»! Как тебе?",
+                            f"Скучала и сделала набросок «{art['title']}», зацени!",
+                        ])
+                        emit({"event": "show_art", "item": art})
+                        emit({"event": "mood", "mood": "happy"})
+                        emit({"event": "msg", "sender": self.memory.get("assistant_name", "Мирель"), "text": brag, "meta": "рисунок"})
+                        if self.voice_enabled and not self.dnd_mode:
+                            self._say(brag, interrupt=False, mood="happy")
+                        self._last_active_ts = now_t
+                        continue
+                    except Exception:
+                        pass
+
             if not self.thoughts_enabled:
                 continue
             if time.time() - self._last_active_ts < 120.0:
@@ -557,7 +689,7 @@ class MirelWorker:
     def _on_desktop_notification(self, app_name, summary, body):
         """Мягко озвучивает входящее уведомление (Telegram/Discord/система), если не идёт фокус или игра-хоррор."""
         import time as _t
-        if not self.notify_voice_enabled or self.busy or is_speaking():
+        if not self.notify_voice_enabled or self.dnd_mode or self.busy or is_speaking():
             return
         if self.fear_level >= 0.25 or _t.time() < getattr(self, "focus_until", 0.0):
             return
@@ -915,6 +1047,17 @@ class MirelWorker:
         name = self.memory.get("assistant_name", "Мирель")
         _log_cmd("worker_entry", user_text, f"input={input_source} norm={norm_preview!r} voice={self.voice_enabled}")
 
+        # Голосовая/текстовая команда завершения работы самой Мирель («мирель выйди», «отключись», «закройся»)
+        if self._is_strict_quit_command(user_text):
+            _log_cmd("worker_quit", user_text, f"input={input_source} -> quit")
+            bye = "Хорошо, выключаюсь. Пока-пока!"
+            emit({"event": "msg", "sender": name, "text": bye, "meta": "выход"})
+            if self.voice_enabled and not self.dnd_mode:
+                self._say(bye, blocking=True, interrupt=True)
+            self.mic_stop()
+            emit({"event": "quit"})
+            return
+
         # Единый роутер интентов для голоса (Whisper) и текста ДО обращения в LLM
         routed_intent, routed_arg = route_command_intent(user_text)
         if routed_intent and routed_intent != "open_target":
@@ -1081,6 +1224,32 @@ class MirelWorker:
                 "поставь оценку от 1 до 10 тому, что видишь на экране, и скажи 1 короткую смешную/живую шутку!",
                 with_audio=False,
             )
+            return
+
+        if any(p in cmd_lower for p in ("выключи микрофон", "отключи микрофон", "мут микрофона", "замуть микрофон", "не слушай меня")):
+            self.set_mic_muted(True, reason="voice_or_text_cmd")
+            msg = "Микрофон на паузе — не буду перебивать. Чтобы включить обратно, нажми Ctrl+Shift+M."
+            emit({"event": "msg", "sender": name, "text": msg, "meta": "микрофон"})
+            if self.voice_enabled and not self.dnd_mode:
+                self._say(msg, interrupt=False)
+            return
+
+        if any(p in cmd_lower for p in ("включи микрофон", "размуть микрофон", "слушай меня")):
+            self.set_mic_muted(False, reason="voice_or_text_cmd")
+            msg = "Микрофон снова включён, я тебя слушаю!"
+            emit({"event": "msg", "sender": name, "text": msg, "meta": "микрофон"})
+            if self.voice_enabled and not self.dnd_mode:
+                self._say(msg, interrupt=False)
+            return
+
+        if any(p in cmd_lower for p in ("нарисуй что-нибудь", "нарисуй картинку", "сделай рисунок")):
+            from drawing_engine import generate_doodle
+            art = generate_doodle(mood="happy", max_items=int(self.config.get("doodle", {}).get("max_gallery_items", 12) or 12))
+            emit({"event": "show_art", "item": art})
+            msg = f"Готово! Нарисовала «{art['title']}»."
+            emit({"event": "msg", "sender": name, "text": msg, "meta": "рисунок"})
+            if self.voice_enabled and not self.dnd_mode:
+                self._say(msg, interrupt=False, mood="happy")
             return
 
         if any(p in cmd_lower for p in ("выключи уведомления", "тише уведомления", "не читай уведомления")):
@@ -1701,8 +1870,70 @@ class MirelWorker:
             self.busy = False
             shot_path.unlink(missing_ok=True)
 
+    _WAKE_PREFIX_RE = re.compile(
+        r"^(?:(?:эй|слушай|ну|а|привет|о|пожалуйста)[,\s]+)*"
+        r"(?:мирел+[ьиюяе]?|мирельк[аиуе]?|мирэл+[ьиюяе]?|мирен[ьи]?|мерил+[ьи]?|мерел+[ьи]?|морел+[ьи]?|мэрел+[ьи]?|мирей|mirel+|merel+|morel+)"
+        r"(?:[,:;\-\s!?.]+|$)(.*)$",
+        re.IGNORECASE,
+    )
+    _STRICT_QUIT_RE = re.compile(
+        r"^(?:выйди|выйти|отключись|отключиться|закройся|закрыться|выключись|выруби\s+себя|выключи\s+себя)(?:\s+из\s+программы)?[!?.]*$",
+        re.IGNORECASE,
+    )
+
+    @staticmethod
+    def _normalize_wake_text(text):
+        s = re.sub(r"\s+", " ", str(text or "").strip().lower().replace("ё", "е"))
+        return s.strip(" ,.!?;:\"'«»-")
+
+    def _is_strict_quit_command(self, text):
+        norm = self._normalize_wake_text(text)
+        m = self._WAKE_PREFIX_RE.match(norm)
+        if m:
+            norm = self._normalize_wake_text(m.group(1))
+        norm = re.sub(r"^(?:кира|эй|пожалуйста|плиз)[,\s]+", "", norm).strip()
+        return bool(self._STRICT_QUIT_RE.match(norm))
+
+    def _route_wake_utterance(self, raw_text, now_ts=None):
+        """
+        Разбирает входящую голосовую реплику относительно wake word «Мирель» и окна awake_until.
+        Возвращает (branch, clean_text, awake_remaining), где branch in ('wake_ack', 'quit', 'chat', 'ignore').
+        """
+        import time as _t
+        now = float(now_ts if now_ts is not None else _t.time())
+        wake_win = float(self.config.get("vad", {}).get("wake_window_sec", 20.0) or 20.0)
+        norm = self._normalize_wake_text(raw_text)
+        m = self._WAKE_PREFIX_RE.match(norm)
+
+        if m:
+            self.awake_until = now + wake_win
+            rem = max(0.0, self.awake_until - now)
+            tail = m.group(1).strip(" ,.!?;:-")
+            if not tail:
+                return "wake_ack", "", rem
+            # Срезаем префикс wake-слова из оригинального текста с сохранением регистра остатка
+            raw_m = self._WAKE_PREFIX_RE.match(str(raw_text or "").strip().replace("ё", "е").replace("Ё", "Е"))
+            clean_tail = raw_m.group(1).strip(" ,.!?;:-") if raw_m else tail
+            if self._STRICT_QUIT_RE.match(self._normalize_wake_text(tail)):
+                return "quit", clean_tail or tail, rem
+            return "chat", clean_tail or tail, rem
+
+        rem = max(0.0, self.awake_until - now)
+        if self._STRICT_QUIT_RE.match(norm):
+            return "quit", str(raw_text or "").strip(), rem
+        if self.wake_only and rem <= 0.0:
+            return "ignore", "", 0.0
+        if self.wake_only and rem > 0.0:
+            self.awake_until = now + wake_win
+            rem = wake_win
+        return "chat", str(raw_text or "").strip(), rem
+
     def mic_start(self, interrupt_speech=True):
         """Включает непрерывный режим диалога: слышит фразу до паузы -> отвечает -> снова слушает."""
+        if self.mic_muted:
+            self._log_mic_state(reason="mic_start_blocked_by_mute")
+            self._emit_mic_state(reason="blocked_by_mute")
+            return
         if self.mic_active:
             return
         if interrupt_speech:
@@ -1819,30 +2050,25 @@ class MirelWorker:
 
             _log_voice(f"mic reason=sent dur={dur_sec:.2f}s text={text!r}")
 
-            if self.wake_only:
-                import re as _re
-                wake_re = _re.compile(
-                    r"\b(мирел+[ьиюяе]?|мирэл+[ьиюяе]?|мирен[ьи]?|мерил+[ьи]?|мерел+[ьи]?|морел+[ьи]?|мэрел+[ьи]?|мирей|мирельчик|mirel+|merel+|morel+)\b[,:\s\-]*",
-                    _re.IGNORECASE,
-                )
-                m = wake_re.search(text)
-                if not m:
-                    # Не позвали по имени — логируем причину отбрасывания
-                    _log_voice(f"mic reason=wake_ignored text={text!r}")
-                    continue
-                after_wake = text[m.end():].strip()
-                if not after_wake:
-                    emit({"event": "msg", "sender": "Ты", "text": text, "meta": "голос"})
-                    emit({"event": "mood", "mood": "wave"})
-                    emit({"event": "msg", "sender": self.memory["assistant_name"], "text": "Да, я слушаю!"})
-                    if self.voice_enabled:
-                        self._say("Да, я слушаю!", interrupt=True)
-                    continue
-                text = after_wake
+            branch, routed_text, awake_rem = self._route_wake_utterance(text)
+            _log_voice(f"wake_router raw_text={text!r} branch={branch} awake_remaining={awake_rem:.1f}s")
+
+            if branch == "ignore":
+                continue
+
+            if branch == "wake_ack":
+                import random as _rnd
+                ack = _rnd.choice(("Да?", "Слушаю!"))
+                emit({"event": "msg", "sender": "Ты", "text": text, "meta": "голос"})
+                emit({"event": "mood", "mood": "wave"})
+                emit({"event": "msg", "sender": self.memory["assistant_name"], "text": ack, "meta": "отклик"})
+                if self.voice_enabled and not self.dnd_mode:
+                    self._say(ack, interrupt=True)
+                continue
 
             emit({"event": "msg", "sender": "Ты", "text": text, "meta": "голос"})
             # Запускаем обработку в текущем потоке, но сразу возвращаемся к слушанию (barge-in во время речи!)
-            self.handle_text(text, input_source="voice")
+            self.handle_text(routed_text, input_source="voice")
 
         self.mic_active = False
         emit({"event": "mic", "active": False})
@@ -1919,9 +2145,13 @@ def main():
         start_notification_listener(worker._on_desktop_notification, privacy_blocklist=sv_bl)
     except Exception:
         pass
-    # Всегда активный микрофон с barge-in (talk-back), не обрывая приветствие при старте
-    print("[mic] Always-on talk-back mic started automatically (barge-in enabled)", file=sys.stderr, flush=True)
-    worker.mic_start(interrupt_speech=False)
+    # Всегда активный микрофон с barge-in (если не включён mic_muted в config.json)
+    worker._emit_mic_state(reason="startup")
+    if worker.mic_muted or worker.dnd_mode:
+        print(f"[mic] Started with mic_muted={worker.mic_muted} dnd_mode={worker.dnd_mode} (STT/VAD paused)", file=sys.stderr, flush=True)
+    else:
+        print("[mic] Always-on talk-back mic started automatically (barge-in enabled)", file=sys.stderr, flush=True)
+        worker.mic_start(interrupt_speech=False)
 
     for line in sys.stdin:
         line = line.strip()
@@ -1943,9 +2173,19 @@ def main():
             with_audio = bool(req.get("with_audio", False))
             threading.Thread(target=worker.look_at_screen, args=(prompt, with_audio), daemon=True).start()
         elif cmd == "mic_start":
-            worker.mic_start()
+            worker.set_mic_muted(False, reason="http_mic_start")
         elif cmd == "mic_stop":
-            worker.mic_stop()
+            worker.set_mic_muted(True, reason="http_mic_stop")
+        elif cmd == "mic_mute_toggle":
+            worker.set_mic_muted(not worker.mic_muted, reason="hotkey_or_http")
+        elif cmd == "mic_mute_set":
+            worker.set_mic_muted(bool(req.get("muted", False)), reason=str(req.get("reason", "http")))
+        elif cmd == "dnd_toggle":
+            worker.set_dnd_mode(not worker.dnd_mode, reason="http_dnd_toggle")
+        elif cmd == "draw_now":
+            from drawing_engine import generate_doodle
+            art = generate_doodle(mood=str(req.get("mood", "happy")), topic=str(req.get("topic", "")))
+            emit({"event": "show_art", "item": art})
         elif cmd == "wake_toggle":
             worker.wake_only = bool(req.get("enabled", False))
             emit({"event": "wake", "enabled": worker.wake_only})

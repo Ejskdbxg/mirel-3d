@@ -91,6 +91,10 @@ def get_niri_session_context(privacy_blocklist=None, max_windows=20):
             pass
         return ctx
 
+    if not IS_WINDOWS:
+        from adapters.wm_linux import get_wm_session_context
+        return get_wm_session_context(privacy_blocklist=privacy_blocklist, max_windows=max_windows)
+
     out_data = _niri_json(["focused-output"])
     if isinstance(out_data, dict):
         ctx["focused_output"] = str(out_data.get("name") or "").strip()
@@ -201,30 +205,52 @@ def capture_screen_detailed(out_path, monitor="all", scale=0.75, jpeg_quality=75
         return subprocess.run(args, capture_output=True, text=True, timeout=5, check=False)
 
     try:
-        res = _run_grim(target_output)
-        used_mon = target_output or "all"
-        if res.returncode != 0 and target_output:
-            # Фолбэк на весь рабочий стол, если имя монитора временно недоступно
-            res = _run_grim("")
+        from adapters.wm_linux import detect_wm_info
+        wm_info = detect_wm_info(log=False)
+        tool = wm_info.get("capabilities", {}).get("screenshot_tool", "grim")
+        if tool == "none":
+            return {"ok": False, "path": str(out), "source": "none", "monitor": target_output or "all", "size_bytes": 0, "hash": "", "error": "no screenshot utility (grim/spectacle/scrot/maim) installed"}
+
+        used_src = tool
+        if tool == "grim":
+            res = _run_grim(target_output)
+            used_mon = target_output or "all"
+            if res.returncode != 0 and target_output:
+                res = _run_grim("")
+                used_mon = "all"
+            used_src = f"grim:{used_mon}"
+        else:
             used_mon = "all"
+            if tool == "spectacle":
+                cmd = ["spectacle", "-b", "-n", "-o", str(out)]
+            elif tool == "gnome-screenshot":
+                cmd = ["gnome-screenshot", "-f", str(out)]
+            elif tool == "scrot":
+                cmd = ["scrot", "-o", str(out)]
+            elif tool == "maim":
+                cmd = ["maim", str(out)]
+            else:
+                cmd = ["import", "-window", "root", str(out)]
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=6, check=False)
+
         if res.returncode != 0 or not out.exists():
             err = (res.stderr or f"rc={res.returncode}").strip()
-            return {"ok": False, "path": str(out), "source": f"grim:{used_mon}", "monitor": used_mon, "size_bytes": 0, "hash": "", "error": err}
+            return {"ok": False, "path": str(out), "source": used_src, "monitor": used_mon, "size_bytes": 0, "hash": "", "error": err}
         raw = out.read_bytes()
         if len(raw) < 500:
-            return {"ok": False, "path": str(out), "source": f"grim:{used_mon}", "monitor": used_mon, "size_bytes": len(raw), "hash": "", "error": "empty frame"}
+            return {"ok": False, "path": str(out), "source": used_src, "monitor": used_mon, "size_bytes": len(raw), "hash": "", "error": "empty frame"}
         frame_hash = hashlib.sha256(raw).hexdigest()[:16]
         return {
             "ok": True,
             "path": str(out),
-            "source": f"grim:{used_mon}",
+            "source": used_src,
             "monitor": used_mon,
             "size_bytes": len(raw),
             "hash": frame_hash,
             "error": "",
         }
     except Exception as exc:
-        return {"ok": False, "path": str(out), "source": "grim", "monitor": target_output or "all", "size_bytes": 0, "hash": "", "error": str(exc)}
+        return {"ok": False, "path": str(out), "source": "screen", "monitor": target_output or "all", "size_bytes": 0, "hash": "", "error": str(exc)}
 
 
 def capture_full_screen(out_path, monitor="all", scale=0.75, jpeg_quality=75):

@@ -1,0 +1,12 @@
+// Пример правил для Niri (~/.config/niri/cfg/rules.kdl) — НЕ перезаписывает ваш конфиг автоматически.
+window-rule {
+    match app-id="^local\.mirel\.overlay$"
+    open-floating true
+    open-focused false
+    draw-border-with-background false
+    clip-to-geometry false
+    opacity 1.0
+}
+
+// Пример глобального хоткея Mute Mic в ~/.config/niri/cfg/binds.kdl:
+// Mod+Shift+M { spawn "/home/<user>/Mirel-3D/toggle-mic.sh"; }

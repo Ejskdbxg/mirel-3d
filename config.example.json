@@ -60,6 +60,9 @@
     "allow_robotic_fallback": false,
     "output_device": "auto",
     "input_device": "auto",
+    "mic_muted": false,
+    "mute_hotkey": "Ctrl+Shift+M",
+    "dnd_mode": false,
     "lip_sync_offset_ms": 0,
     "tts_gain": 1.0,
     "sfx_gain": 0.45,
@@ -221,12 +224,30 @@
   },
   "vad": {
     "speech_end_silence_sec": 0.9,
-    "min_speech_sec": 0.45,
+    "min_speech_sec": 0.35,
+    "wake_window_sec": 20.0,
     "echo_guard_sec": 0.5,
     "base_threshold": 0.0095,
     "barge_in_threshold": 0.042,
     "barge_in_consecutive_chunks": 4,
     "barge_in_cooldown_sec": 0.8,
     "pre_roll_chunks": 6
+  },
+  "doodle": {
+    "enabled": true,
+    "idle_after_sec": 180,
+    "cooldown_sec": 600,
+    "max_gallery_items": 12
+  },
+  "calendar": {
+    "enabled": false,
+    "scopes": [
+      "https://www.googleapis.com/auth/calendar.readonly"
+    ],
+    "lookahead_hours": 12,
+    "dnd_before_minutes": 10,
+    "cache_ttl_seconds": 180,
+    "credentials_path": "data/google_calendar_credentials.json",
+    "token_path": "data/google_calendar_token.json"
   }
 }

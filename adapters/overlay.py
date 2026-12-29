@@ -169,6 +169,10 @@ def has_layer_shell_support():
 
 def detect_session_info():
     """Авто-детект Wayland / Niri / X11, интерпретатора Python и возможностей прозрачного оверлея."""
+    from adapters.wm_linux import detect_wm_info
+    wm_info = detect_wm_info(log=True)
+    caps = wm_info.get("capabilities", {})
+
     wayland = os.environ.get("WAYLAND_DISPLAY", "").strip()
     xdg_type = os.environ.get("XDG_SESSION_TYPE", "").strip().lower()
     desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").strip().lower()
@@ -176,11 +180,16 @@ def detect_session_info():
         backend = "windows"
         compositor = "dwm"
     else:
-        backend = "wayland" if (wayland or xdg_type == "wayland") else ("x11" if os.environ.get("DISPLAY") else "headless")
-        compositor = desktop or ("niri" if shutil.which("niri") else backend)
+        backend = wm_info.get("session_type") or ("wayland" if (wayland or xdg_type == "wayland") else ("x11" if os.environ.get("DISPLAY") else "headless"))
+        compositor = wm_info.get("wm") or desktop or backend
     pyqt_ok = is_pyqt6_available()
     layer_shell = has_layer_shell_support()
     alpha_supported = pyqt_ok and backend in ("wayland", "x11", "windows")
+    click_through_supported = bool(caps.get("overlay_click_through", True))
+    if not click_through_supported:
+        _log_overlay(f"wm={compositor}: native click-through/always-on-top limited; using safe companion window fallback")
+    if backend == "wayland" and caps.get("global_hotkey") == "compositor_bind":
+        _log_overlay(f"hotkey note: Wayland ({compositor}) uses compositor bind -> toggle-mic.sh (local QShortcut active when focused)")
     py_exe = sys.executable
     venv_py = BASE_DIR / ".venv" / "bin" / "python"
 
@@ -218,6 +227,8 @@ def detect_session_info():
         "pyqt6": pyqt_ok,
         "layer_shell": layer_shell,
         "alpha_supported": alpha_supported,
+        "click_through_supported": click_through_supported,
+        "wm_capabilities": caps,
         "niri_rules_ok": niri_rules_ok,
         "niri_alpha_rules_ok": niri_alpha_rules_ok,
         "fallback_reason": fallback_reason,

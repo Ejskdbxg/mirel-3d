@@ -13,6 +13,9 @@ __pycache__/
 *.pyo
 .win_browser_profile/
 dist/
+data/
+*credentials*.json
+*token*.json
 voices/*.onnx
 voices/*.onnx.json
 voices/*.pt

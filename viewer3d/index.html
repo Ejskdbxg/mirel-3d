@@ -504,6 +504,79 @@
       gap: 6px;
       justify-content: flex-end;
     }
+    #mic-mute-badge {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 25;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(24, 16, 26, 0.88);
+      border: 1px solid rgba(248, 113, 113, 0.65);
+      color: #fecaca;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      user-select: none;
+    }
+    #mic-mute-badge.visible {
+      display: inline-flex;
+    }
+    #mic-mute-badge.dnd {
+      border-color: rgba(251, 191, 36, 0.75);
+      color: #fde68a;
+    }
+    #art-card {
+      position: fixed;
+      left: 50%;
+      bottom: 92px;
+      transform: translateX(-50%) translateY(10px);
+      width: 224px;
+      z-index: 24;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      padding: 9px;
+      background: rgba(16, 16, 26, 0.94);
+      border: 1px solid rgba(167, 139, 250, 0.55);
+      border-radius: 13px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+      color: #f8fafc;
+      font-size: 11px;
+      opacity: 0;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    #art-card.open {
+      display: flex;
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    #art-card img {
+      width: 100%;
+      height: 184px;
+      object-fit: cover;
+      border-radius: 8px;
+      background: #0d0f1a;
+    }
+    .art-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      color: #ddd6fe;
+    }
+    .art-close {
+      background: transparent;
+      border: none;
+      color: #a1a1aa;
+      cursor: pointer;
+      font-size: 13px;
+      padding: 0 3px;
+    }
     #subtitle-toast {
       position: fixed;
       left: 50%;
@@ -591,6 +664,14 @@
   </div>
   <div id="canvas-wrap"></div>
 
+  <div id="mic-mute-badge" title="Микрофон на паузе (Ctrl+Shift+M)">🎙✕ Микрофон выкл</div>
+  <div id="art-card">
+    <div class="art-head">
+      <span id="art-title">🎨 Рисунок Мирель</span>
+      <button id="art-close" class="art-close" title="Закрыть">✕</button>
+    </div>
+    <img id="art-img" alt="Рисунок Мирель" />
+  </div>
   <div id="signboard">
     <div class="sb-head">
       <span id="sb-title">📌 Напоминание</span>
@@ -1729,6 +1810,27 @@
       });
     }
 
+    const micMuteBadge = document.getElementById("mic-mute-badge");
+    if (micMuteBadge) {
+      micMuteBadge.addEventListener("click", () => postJSON("/mic_mute_toggle", {}));
+    }
+    const artCloseBtn = document.getElementById("art-close");
+    if (artCloseBtn) {
+      artCloseBtn.addEventListener("click", () => {
+        document.getElementById("art-card")?.classList.remove("open");
+      });
+    }
+    fetch("/mic_state", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((st) => {
+        if (micMuteBadge && st) {
+          micMuteBadge.classList.toggle("visible", Boolean(st.muted || st.dnd));
+          micMuteBadge.classList.toggle("dnd", Boolean(st.dnd));
+          micMuteBadge.textContent = st.dnd ? "⛔ DND (Не беспокоить)" : "🎙✕ Микрофон выкл";
+        }
+      })
+      .catch(() => {});
+
     // Poll backend events from mirel_3d.py (guarded against overlapping requests)
     let eventsFetching = false;
     setInterval(async () => {
@@ -1859,6 +1961,28 @@
               } else {
                 applyStateUI(kind, ev.text);
               }
+            }
+          } else if (ev.event === "mic_state") {
+            const muted = Boolean(ev.muted);
+            const dnd = Boolean(ev.dnd);
+            const badge = document.getElementById("mic-mute-badge");
+            if (badge) {
+              badge.classList.toggle("visible", muted || dnd);
+              badge.classList.toggle("dnd", dnd);
+              badge.textContent = dnd ? "⛔ DND (Не беспокоить)" : "🎙✕ Микрофон выкл";
+              badge.title = `Нажми или ${ev.hotkey || "Ctrl+Shift+M"} чтобы переключить`;
+            }
+          } else if (ev.event === "show_art") {
+            const item = ev.item || {};
+            const card = document.getElementById("art-card");
+            const imgEl = document.getElementById("art-img");
+            const titleEl = document.getElementById("art-title");
+            if (card && imgEl && item.url) {
+              imgEl.src = `${item.url}?t=${Date.now()}`;
+              if (titleEl) titleEl.textContent = `🎨 ${item.title || "Рисунок Мирель"}`;
+              card.classList.add("open");
+              clearTimeout(window.__mirelArtTimer);
+              window.__mirelArtTimer = setTimeout(() => card.classList.remove("open"), 18000);
             }
           } else if (ev.event === "mic") {
             recording = Boolean(ev.active);
@@ -2018,7 +2142,7 @@
       const t0 = performance.now();
       let hit = false;
       const el = document.elementFromPoint(clientX, clientY);
-      const panelIds = ["#header", "#bottom-panel", "#custom-panel", "#memory-modal", "#signboard"];
+      const panelIds = ["#header", "#bottom-panel", "#custom-panel", "#memory-modal", "#signboard", "#mic-mute-badge", "#art-card"];
       const bottomRect = document.getElementById("bottom-panel")?.getBoundingClientRect();
       const headerRect = document.getElementById("header")?.getBoundingClientRect();
       const overPanelRect = _pointInRect(bottomRect, clientX, clientY) || _pointInRect(headerRect, clientX, clientY);

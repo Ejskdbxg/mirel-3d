@@ -1840,7 +1840,7 @@ def publish_github_patch(commit_msg=""):
         cached = subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=6, check=False)
         staged = [f.strip() for f in cached.stdout.splitlines() if f.strip()]
         for sf in list(staged):
-            if sf in forbidden or sf.startswith(("dist/", ".venv/")):
+            if sf in forbidden or sf.startswith(("dist/", ".venv/", "data/")) or "credentials" in sf or "token" in sf:
                 subprocess.run(["git", "reset", "HEAD", "--", sf], cwd=str(BASE_DIR), capture_output=True, text=True, timeout=5, check=False)
                 staged.remove(sf)
         if not staged:

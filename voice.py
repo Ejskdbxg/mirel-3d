@@ -58,7 +58,7 @@ DEFAULT_EDGE_VOICE = "ru-RU-SvetlanaNeural"
 
 WHISPER_MODEL = "small"
 WHISPER_PROMPT = (
-    "Мирель, Кира, открой, запусти, закрой, выруби, выключи, установи, спотифай, в спотифае, в спотифайне, в спотике, спотик, дискорд, стим, "
+    "Мирель, Мирелька, Мерил, Кира, мирель выйди, выйди, отключись, открой, запусти, закрой, выруби, выключи, установи, спотифай, в спотифае, в спотифайне, в спотике, спотик, дискорд, стим, "
     "телеграм, громкость, яркость, музыка, плейлист, группу кино, кино звезда по имени солнце, пауза, дальше, назад, послушай экран, послушай звук, "
     "выключи пк, перезагрузи пк, выключи компьютер, перезагрузи систему, "
     "смотри со мной, смотрим вместе, что на экране, что за ошибка на экране, проверь логи, выстави новый патч на гитхаб, построй дом в майне, таймер, скриншот, режим игры."
@@ -1482,10 +1482,27 @@ def is_hallucination(text):
     return False
 
 
+_LAST_VAD_DIAG = {
+    "rms": 0.0,
+    "peak": 0.0,
+    "thresh": 0.0,
+    "noise_floor": 0.0,
+    "dur_sec": 0.0,
+    "source": "",
+    "raw_text": "",
+}
+
+
+def get_last_vad_diag():
+    """Возвращает диагностику последнего распознанного/отброшенного аудио-чанка."""
+    return dict(_LAST_VAD_DIAG)
+
+
 def transcribe_audio(audio):
     """Распознаёт русскую речь из float32-массива и фильтрует галлюцинации."""
     audio = prepare_audio_float32(audio)
-    if audio.size < 4000:
+    if audio.size < 3200:
+        _LAST_VAD_DIAG["raw_text"] = ""
         return ""
     model = _get_whisper()
     segments, _ = model.transcribe(
@@ -1510,6 +1527,13 @@ def transcribe_audio(audio):
             continue
         kept.append(seg.text.strip())
     text = " ".join(kept).strip()
+    _LAST_VAD_DIAG["raw_text"] = text
+    _log_voice(
+        f"stt_chunk_diag source={_LAST_VAD_DIAG.get('source', '')} dur={_LAST_VAD_DIAG.get('dur_sec', 0.0):.2f}s "
+        f"rms={_LAST_VAD_DIAG.get('rms', 0.0):.4f} peak={_LAST_VAD_DIAG.get('peak', 0.0):.4f} "
+        f"thresh={_LAST_VAD_DIAG.get('thresh', 0.0):.4f} floor={_LAST_VAD_DIAG.get('noise_floor', 0.0):.4f} "
+        f"raw_text={text!r}"
+    )
     return "" if is_hallucination(text) else text
 
 
@@ -1712,7 +1736,16 @@ def stream_utterance(
         if speech_started and dur > 0:
             _log_voice(f"mic reason=too_short dur={dur:.2f}s min={min_speech_sec:.2f}s")
         return np.array([], dtype=np.float32)
-    return np.concatenate(speech_chunks)
+    out_arr = np.concatenate(speech_chunks)
+    _LAST_VAD_DIAG.update({
+        "rms": round(float(np.sqrt(np.mean(out_arr * out_arr))), 5) if out_arr.size else 0.0,
+        "peak": round(float(np.max(np.abs(out_arr))), 5) if out_arr.size else 0.0,
+        "thresh": round(float(max(float(base_threshold), min(0.025, (float(np.percentile(calib, 25)) if calib else 0.001) * 2.8))), 5),
+        "noise_floor": round(float(np.percentile(calib, 25)) if calib else 0.001, 5),
+        "dur_sec": round(float(out_arr.size / float(sample_rate)), 2),
+        "source": str(resolved_source),
+    })
+    return out_arr
 
 
 def record_until_enter(wav_path):

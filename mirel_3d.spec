@@ -38,6 +38,8 @@ hiddenimports = [
     "adapters.minecraft_bridge",
     "adapters.notifications",
     "adapters.computer_use",
+    "adapters.calendar_google",
+    "drawing_engine",
     "sqlite3",
     "numpy",
     "requests",
@@ -94,6 +96,7 @@ a.datas = [
     if Path(item[0]).name not in (
         "config.json", "memory.json", "history.json", "memory_rag.db",
         "mirel.log", "telegram.session", "telegram_config.json", "app_aliases.user.json",
+        "google_calendar_credentials.json", "google_calendar_token.json", "gallery.json",
     )
 ]
 

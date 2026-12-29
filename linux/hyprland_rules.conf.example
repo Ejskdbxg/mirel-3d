@@ -1,0 +1,9 @@
+# Пример правил для Hyprland (~/.config/hypr/hyprland.conf) — НЕ перезаписывает ваш конфиг автоматически.
+windowrulev2 = float, class:^(local\.mirel\.overlay)$
+windowrulev2 = pin, class:^(local\.mirel\.overlay)$
+windowrulev2 = noborder, class:^(local\.mirel\.overlay)$
+windowrulev2 = noshadow, class:^(local\.mirel\.overlay)$
+windowrulev2 = noinitialfocus, class:^(local\.mirel\.overlay)$
+
+# Глобальный хоткей Mute Mic:
+# bind = CTRL SHIFT, M, exec, /home/<user>/Mirel-3D/toggle-mic.sh

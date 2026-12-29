@@ -37,6 +37,7 @@ events_lock = threading.Lock()
 events_queue = collections.deque(maxlen=200)
 worker_proc = None
 _shutting_down = False
+_quit_requested = False
 _worker_cmd_cache = None
 _worker_env_cache = None
 _worker_restart_lock = threading.Lock()
@@ -46,6 +47,8 @@ fear_state = {"fear_level": 0.0, "trigger": "calm", "detail": "", "source": "non
 fear_lock = threading.Lock()
 music_state = {"playing": False, "music_active": False, "beat_energy": 0.0, "gaming_safe": False, "updated_at": 0.0}
 music_lock = threading.Lock()
+mic_mute_state = {"muted": False, "dnd": False, "hotkey": "Ctrl+Shift+M"}
+mic_mute_lock = threading.Lock()
 overlay_visible_desired = True
 reminders_snapshot = {"active": None, "queue_count": 0, "items": [], "signboard": {"enabled": True, "default_text": "Выпрями спину!", "auto_hide_sec": 18}}
 reminders_lock = threading.Lock()
@@ -358,7 +361,17 @@ def read_worker_loop(proc=None):
             ev = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if ev.get("event") == "music":
+        if ev.get("event") == "quit":
+            global _quit_requested
+            _quit_requested = True
+            _log_overlay("[worker] quit event received -> shutting down overlay")
+        elif ev.get("event") == "mic_state":
+            with mic_mute_lock:
+                mic_mute_state["muted"] = bool(ev.get("muted", False))
+                mic_mute_state["dnd"] = bool(ev.get("dnd", False))
+                if ev.get("hotkey"):
+                    mic_mute_state["hotkey"] = str(ev.get("hotkey"))
+        elif ev.get("event") == "music":
             import time as _time
             active_flag = bool(ev.get("music_active", ev.get("playing", False)))
             with music_lock:
@@ -416,6 +429,30 @@ class MirelHandler(http.server.SimpleHTTPRequestHandler):
             return {}
 
     def do_GET(self):
+        if self.path.startswith("/gallery/"):
+            client_ip = str((self.client_address or ("", 0))[0] or "")
+            if client_ip not in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
+                self._json_response({"error": "localhost only"}, status=403)
+                return
+            from drawing_engine import resolve_gallery_file
+            fname = self.path[len("/gallery/"):].split("?", 1)[0]
+            fpath = resolve_gallery_file(fname)
+            if not fpath:
+                self._json_response({"error": "not found"}, status=404)
+                return
+            ctype = "image/svg+xml" if fpath.suffix.lower() == ".svg" else "image/png"
+            data = fpath.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if self.path.startswith("/mic_state"):
+            with mic_mute_lock:
+                self._json_response(dict(mic_mute_state))
+            return
         if self.path.startswith("/events"):
             with events_lock:
                 batch = list(events_queue)
@@ -580,8 +617,16 @@ class MirelHandler(http.server.SimpleHTTPRequestHandler):
             self._json_response({"ok": True})
         elif self.path == "/mic_toggle":
             mic_active = not mic_active
-            send_to_worker({"cmd": "mic_start" if mic_active else "mic_stop"})
+            send_to_worker({"cmd": "mic_mute_toggle"})
             self._json_response({"ok": True, "recording": mic_active})
+        elif self.path == "/mic_mute_toggle":
+            send_to_worker({"cmd": "mic_mute_toggle"})
+            with mic_mute_lock:
+                self._json_response({"ok": True, **mic_mute_state})
+        elif self.path == "/dnd_toggle":
+            send_to_worker({"cmd": "dnd_toggle"})
+            with mic_mute_lock:
+                self._json_response({"ok": True, **mic_mute_state})
         elif self.path == "/screen":
             send_to_worker({"cmd": "screen", "with_audio": bool(data.get("with_audio", True))})
             self._json_response({"ok": True})
@@ -727,6 +772,14 @@ def _launch_pyqt6_overlay(url, session_info=None):
             self._hit_timer = QTimer(self)
             self._hit_timer.timeout.connect(self._update_click_through)
             self._hit_timer.start(hit_test_ms)
+            try:
+                from PyQt6.QtGui import QKeySequence, QShortcut
+                from brain import load_config as _lc
+                hk = str(_lc().get("audio", {}).get("mute_hotkey", "Ctrl+Shift+M") or "Ctrl+Shift+M")
+                self._mute_shortcut = QShortcut(QKeySequence(hk), self)
+                self._mute_shortcut.activated.connect(lambda: send_to_worker({"cmd": "mic_mute_toggle"}))
+            except Exception:
+                pass
             # Авто-пересчёт размера и позиции при смене разрешения монитора (например, Mod+Alt+R)
             try:
                 if primary:
@@ -812,17 +865,24 @@ def _launch_pyqt6_overlay(url, session_info=None):
                 self._gaming_safe_js = bool(st.get("gamingSafe", False))
 
         def _set_click_through(self, enable):
-            if enable == self._click_through:
-                return
-            self._click_through = enable
-            self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, enable)
-            self.view.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, enable)
-            if QGuiApplication.platformName() != "wayland":
-                self.setWindowFlag(Qt.WindowType.WindowTransparentForInput, enable)
-                self.show()
+            try:
+                if enable == self._click_through:
+                    return
+                self._click_through = enable
+                self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, enable)
+                self.view.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, enable)
+                if QGuiApplication.platformName() != "wayland":
+                    self.setWindowFlag(Qt.WindowType.WindowTransparentForInput, enable)
+                    self.show()
+            except RuntimeError:
+                pass
 
         def _update_click_through(self):
             try:
+                if _quit_requested:
+                    self.close()
+                    QApplication.quit()
+                    return
                 if self.isVisible() != bool(overlay_visible_desired):
                     if overlay_visible_desired:
                         self.show()
@@ -831,6 +891,9 @@ def _launch_pyqt6_overlay(url, session_info=None):
                 if not overlay_visible_desired:
                     return
                 if self._drag_pos is not None:
+                    return
+                if not (session_info or {}).get("click_through_supported", True):
+                    self._set_click_through(False)
                     return
                 local = self.mapFromGlobal(QCursor.pos())
                 if not self.rect().contains(local):
@@ -877,11 +940,56 @@ def _launch_pyqt6_overlay(url, session_info=None):
     return True
 
 
+def _start_global_mute_hotkey_listener(hotkey_str="Ctrl+Shift+M"):
+    """На Windows регистрирует глобальный хоткей (по умолчанию Ctrl+Shift+M) для Mute/Unmute даже вне фокуса."""
+    if not IS_WINDOWS:
+        return
+    def _win_hotkey_loop():
+        try:
+            import ctypes
+            from ctypes import wintypes
+            user32 = ctypes.windll.user32
+            parts = [p.strip().lower() for p in str(hotkey_str or "Ctrl+Shift+M").replace("-", "+").split("+") if p.strip()]
+            mods = 0x4000  # MOD_NOREPEAT
+            if "ctrl" in parts or "control" in parts:
+                mods |= 0x0002
+            if "shift" in parts:
+                mods |= 0x0004
+            if "alt" in parts:
+                mods |= 0x0001
+            if "win" in parts or "super" in parts:
+                mods |= 0x0008
+            vk_key = ord("M")
+            for p in parts:
+                if len(p) == 1 and p.isalnum():
+                    vk_key = ord(p.upper())
+            if not user32.RegisterHotKey(None, 1, mods, vk_key):
+                return
+            msg = wintypes.MSG()
+            while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) != 0:
+                if msg.message == 0x0312 and msg.wParam == 1:
+                    send_to_worker({"cmd": "mic_mute_toggle"})
+                user32.TranslateMessage(ctypes.byref(msg))
+                user32.DispatchMessageW(ctypes.byref(msg))
+        except Exception:
+            pass
+    threading.Thread(target=_win_hotkey_loop, daemon=True).start()
+
+
 def main():
     global worker_proc
     if "--worker" in sys.argv:
         import worker as _worker_mod
         _worker_mod.main()
+        return
+    if "--doctor-wm" in sys.argv:
+        from linux.wm_doctor import main as _wm_doctor_main
+        sys.exit(_wm_doctor_main())
+    if "--test-draw" in sys.argv:
+        from drawing_engine import generate_doodle, load_gallery_index
+        art = generate_doodle(mood="happy", topic="Тестовый рисунок")
+        items = load_gallery_index()
+        print(f"[test-draw] OK file={art['filename']} engine={art['engine']} url={art['url']} gallery_count={len(items)}")
         return
     if "--test-mic" in sys.argv:
         from adapters.audio import list_input_sources, probe_mic_level
@@ -926,6 +1034,11 @@ def main():
         worker_cmd = [py_exe, str(WORKER_SCRIPT)]
 
     _start_worker_proc(worker_cmd=worker_cmd, worker_env=worker_env, reason="startup")
+    try:
+        from brain import load_config as _lc
+        _start_global_mute_hotkey_listener(str(_lc().get("audio", {}).get("mute_hotkey", "Ctrl+Shift+M")))
+    except Exception:
+        pass
     import signal
 
     def _graceful_exit(_signum, _frame):
