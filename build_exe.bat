@@ -41,12 +41,14 @@ if errorlevel 1 (
 echo [3/4] Assembling portable folder dist\Mirel-3D\...
 if not exist "dist\Mirel-3D" mkdir "dist\Mirel-3D"
 if not exist "dist\Mirel-3D\config" mkdir "dist\Mirel-3D\config"
+if not exist "dist\Mirel-3D\windows" mkdir "dist\Mirel-3D\windows"
 if not exist "dist\Mirel-3D\assets\models" mkdir "dist\Mirel-3D\assets\models"
 copy /Y "dist\mirel_3d.exe" "dist\Mirel-3D\mirel_3d.exe" >nul
 copy /Y "Mirel.bat" "dist\Mirel-3D\Mirel.bat" >nul
 copy /Y "README.md" "dist\Mirel-3D\README.md" >nul
 copy /Y "config.example.json" "dist\Mirel-3D\config.example.json" >nul
 copy /Y "memory.example.json" "dist\Mirel-3D\memory.example.json" >nul
+if exist "windows\*" xcopy /E /I /Y "windows" "dist\Mirel-3D\windows" >nul
 if exist "config\app_aliases.json" copy /Y "config\app_aliases.json" "dist\Mirel-3D\config\app_aliases.json" >nul
 if not exist "dist\Mirel-3D\memory.json" copy /Y "memory.example.json" "dist\Mirel-3D\memory.json" >nul
 

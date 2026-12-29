@@ -17,6 +17,7 @@ import sys
 import tempfile
 import threading
 import time
+import uuid
 import wave
 from pathlib import Path
 
@@ -239,8 +240,44 @@ def _emit_speech_event(ev_type, **payload):
     if cb is not None:
         try:
             cb(ev_type, payload)
-        except Exception:
-            pass
+        except Exception as exc:
+            _log_voice(f"speech_event_cb error ({ev_type}): {type(exc).__name__}: {exc}")
+
+
+def _get_tts_temp_dir():
+    """Возвращает безопасную директорию %TEMP%/mirel_tts для временных аудиофайлов."""
+    tts_dir = Path(tempfile.gettempdir()) / "mirel_tts"
+    tts_dir.mkdir(parents=True, exist_ok=True)
+    return tts_dir
+
+
+def _make_tts_temp_path(suffix=".wav", tag="tts"):
+    """Генерирует уникальный путь во временной папке %TEMP%/mirel_tts без удержания дескриптора."""
+    ext = suffix if str(suffix).startswith(".") else f".{suffix}"
+    name = f"mirel_{tag}_{os.getpid()}_{int(time.time() * 1000)}_{uuid.uuid4().hex[:8]}{ext}"
+    return str(_get_tts_temp_dir() / name)
+
+
+def _safe_remove_file(path, retries=5, delay_sec=0.12):
+    """Удаляет временный аудиофайл с ретраями (на Windows winsound/winmm отпускают lock не мгновенно)."""
+    if not path:
+        return True
+    p = Path(path)
+    if not p.exists():
+        return True
+    last_exc = None
+    for attempt in range(max(1, int(retries))):
+        try:
+            p.unlink()
+            return True
+        except PermissionError as exc:
+            last_exc = exc
+            time.sleep(delay_sec * (attempt + 1))
+        except OSError as exc:
+            last_exc = exc
+            break
+    _log_voice(f"temp_cleanup_warn file={p} err={type(last_exc).__name__}: {last_exc}")
+    return False
 
 
 def _compute_wav_envelope(wav_path, step_ms=50, max_frames=360):
@@ -311,14 +348,24 @@ def stop_speaking():
     if proc is not None and proc.poll() is None:
         try:
             proc.terminate()
-        except Exception:
-            pass
+        except Exception as exc:
+            _log_voice(f"stop_speaking proc.terminate warn: {exc}")
     if IS_WINDOWS:
         try:
             import sounddevice as sd
             sd.stop()
-        except Exception:
-            pass
+        except Exception as exc:
+            _log_voice(f"stop_speaking sd.stop warn: {exc}")
+        try:
+            import winsound
+            winsound.PlaySound(None, 0)
+        except Exception as exc:
+            _log_voice(f"stop_speaking winsound warn: {exc}")
+        try:
+            import ctypes
+            ctypes.windll.winmm.mciSendStringW("close all", None, 0, None)
+        except Exception as exc:
+            _log_voice(f"stop_speaking winmm warn: {exc}")
 
 
 def _ru_plural(n, form1, form2, form5):
@@ -695,18 +742,37 @@ def _apply_voice_profile_wav(wav_path, profile):
         _log_voice(f"postprocess warning: {exc}")
 
 
+def _win_mci_error_text(winmm, rc):
+    import ctypes
+    buf = ctypes.create_unicode_buffer(256)
+    winmm.mciGetErrorStringW(int(rc), buf, 256)
+    return buf.value.strip() or f"mci_rc={rc}"
+
+
 def _win_play_mp3(mp3_path, output_device="auto"):
-    """Проигрывает MP3 на Windows встроенным winmm.dll (без mpv)."""
+    """Проигрывает MP3 на Windows встроенным winmm.dll с проверкой кода возврата MCI."""
     import ctypes
 
     if output_device and str(output_device).lower() not in ("auto", "default"):
-        _log_voice(f"MP3 playback via winmm uses Windows default output (requested: {output_device})")
+        _log_voice(f"win_play_mp3 info: winmm uses Windows default output (requested={output_device!r})")
     winmm = ctypes.windll.winmm
-    alias = f"mirel_tts_{int(time.time() * 1000) % 100000}"
+    alias = f"mirel_tts_{os.getpid()}_{int(time.time() * 1000) % 100000}_{uuid.uuid4().hex[:4]}"
     path_escaped = str(mp3_path).replace('"', '')
-    winmm.mciSendStringW(f'open "{path_escaped}" type mpegvideo alias {alias}', None, 0, None)
+    t0 = time.perf_counter()
+    rc_open = winmm.mciSendStringW(f'open "{path_escaped}" type mpegvideo alias {alias}', None, 0, None)
+    if rc_open != 0:
+        err = _win_mci_error_text(winmm, rc_open)
+        _log_voice(f"win_play_mp3 open failed file={mp3_path} rc={rc_open} err={err!r}")
+        return False
     try:
-        winmm.mciSendStringW(f"play {alias} wait", None, 0, None)
+        rc_play = winmm.mciSendStringW(f"play {alias} wait", None, 0, None)
+        play_ms = int((time.perf_counter() - t0) * 1000)
+        if rc_play != 0:
+            err = _win_mci_error_text(winmm, rc_play)
+            _log_voice(f"win_play_mp3 play failed file={mp3_path} rc={rc_play} play_ms={play_ms} err={err!r}")
+            return False
+        _log_voice(f"win_play_mp3 ok file={mp3_path} play_ms={play_ms}")
+        return True
     finally:
         winmm.mciSendStringW(f"close {alias}", None, 0, None)
 
@@ -759,7 +825,8 @@ def _win_sapi_speak(text, rate=0):
 
 
 def _win_play_wav(wav_path, output_device="auto"):
-    """Надёжное воспроизведение WAV на Windows (sounddevice → ресемпл 48kHz → winsound)."""
+    """Надёжное воспроизведение WAV на Windows (sounddevice → ресемпл 48k/44.1kHz → winsound) с подробным логом."""
+    t0 = time.perf_counter()
     try:
         import sounddevice as sd
         with wave.open(str(wav_path), "rb") as wf:
@@ -772,35 +839,61 @@ def _win_play_wav(wav_path, output_device="auto"):
         else:
             data = np.concatenate([data, np.zeros(int(sr * 0.08), dtype=np.float32)])
         dev_idx = _resolve_sd_output_device(output_device)
+        dev_label = "default"
+        host_label = "default"
+        try:
+            q_idx = dev_idx if dev_idx is not None else sd.default.device[1]
+            if q_idx is not None and int(q_idx) >= 0:
+                d_info = sd.query_devices(int(q_idx))
+                h_info = sd.query_hostapis(int(d_info.get("hostapi", 0)))
+                dev_label = f"{q_idx}:{d_info.get('name', '?')}"
+                host_label = str(h_info.get("name", "?"))
+        except Exception:
+            pass
+
         try:
             sd.play(data, sr, device=dev_idx, blocking=True)
+            play_ms = int((time.perf_counter() - t0) * 1000)
+            _log_voice(f"win_play_wav ok backend=sounddevice dev={dev_label!r} hostapi={host_label!r} sr={sr} ch={ch} play_ms={play_ms}")
             return True
         except Exception as dev_exc:
-            _log_voice(f"sounddevice play failed (sr={sr}, dev={dev_idx}): {dev_exc}")
+            _log_voice(f"win_play_wav sounddevice failed dev={dev_label!r} hostapi={host_label!r} sr={sr} err={dev_exc}")
             if dev_idx is not None:
                 try:
                     sd.play(data, sr, device=None, blocking=True)
+                    play_ms = int((time.perf_counter() - t0) * 1000)
+                    _log_voice(f"win_play_wav ok backend=sounddevice-default sr={sr} play_ms={play_ms}")
                     return True
                 except Exception as def_exc:
-                    _log_voice(f"sounddevice default dev failed: {def_exc}")
-            # Если драйвер не принимает 22050 Гц (частая проблема USB/BT гарнитур на Windows) — ресемплим в 48000 Гц
-            if sr != 48000 and ch == 1 and data.size > 16:
-                new_len = int(round(data.size * (48000.0 / sr)))
-                x_old = np.linspace(0.0, 1.0, data.size, endpoint=False)
-                x_new = np.linspace(0.0, 1.0, new_len, endpoint=False)
-                data48 = np.interp(x_new, x_old, data).astype(np.float32)
-                sd.play(data48, 48000, device=None, blocking=True)
-                return True
+                    _log_voice(f"win_play_wav sounddevice-default failed sr={sr} err={def_exc}")
+            # Перебор стандартных частот Windows-драйверов (48000 / 44100 Гц)
+            if ch == 1 and data.size > 16:
+                for target_sr in (48000, 44100):
+                    if sr == target_sr:
+                        continue
+                    try:
+                        new_len = int(round(data.size * (float(target_sr) / sr)))
+                        x_old = np.linspace(0.0, 1.0, data.size, endpoint=False)
+                        x_new = np.linspace(0.0, 1.0, new_len, endpoint=False)
+                        data_rs = np.interp(x_new, x_old, data).astype(np.float32)
+                        sd.play(data_rs, target_sr, device=None, blocking=True)
+                        play_ms = int((time.perf_counter() - t0) * 1000)
+                        _log_voice(f"win_play_wav ok backend=sounddevice-resample sr={sr}->{target_sr} play_ms={play_ms}")
+                        return True
+                    except Exception as rs_exc:
+                        _log_voice(f"win_play_wav resample {sr}->{target_sr} failed: {rs_exc}")
     except Exception as exc:
-        _log_voice(f"sounddevice playback error: {exc}")
+        _log_voice(f"win_play_wav sounddevice setup error file={wav_path}: {exc}")
 
     # Запасной вариант: встроенный winsound
     try:
         import winsound
         winsound.PlaySound(str(wav_path), winsound.SND_FILENAME)
+        play_ms = int((time.perf_counter() - t0) * 1000)
+        _log_voice(f"win_play_wav ok backend=winsound file={wav_path} play_ms={play_ms}")
         return True
     except Exception as exc:
-        _log_voice(f"winsound playback error: {exc}")
+        _log_voice(f"win_play_wav winsound failed file={wav_path}: {exc}")
         return False
 
 
@@ -885,8 +978,8 @@ def play_sfx(kind="ready", profile_name=None):
             import sounddevice as sd
             dev_idx = _resolve_sd_output_device(out_dev)
             sd.play(wave_data, sr, device=dev_idx, blocking=True)
-        except Exception:
-            pass
+        except Exception as exc:
+            _log_voice(f"play_sfx error (kind={kind}, dev={out_dev!r}): {exc}")
 
     threading.Thread(target=_worker, daemon=True).start()
 
@@ -935,9 +1028,9 @@ def play_scream_or_gasp(profile_name=None, kind="gasp", fallback_text="А-а!", 
         try:
             if IS_WINDOWS:
                 if str(sfx_path).lower().endswith(".wav"):
-                    _win_play_wav(str(sfx_path), my_gen, output_device=out_dev, gain=max(0.25, min(1.3, sfx_gain)))
+                    _win_play_wav(str(sfx_path), output_device=out_dev)
                 else:
-                    _win_play_mp3(str(sfx_path), my_gen, output_device=out_dev)
+                    _win_play_mp3(str(sfx_path), output_device=out_dev)
             else:
                 cmd = ["pw-play"]
                 if str(out_dev).lower() not in ("", "auto", "default"):
@@ -1065,9 +1158,7 @@ def _play_single_utterance(spoken, profile, my_gen):
             if my_gen != _speech_gen:
                 return
             if eng == "f5_tts":
-                tmp_wav = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
-                audio_path = tmp_wav.name
-                tmp_wav.close()
+                audio_path = _make_tts_temp_path(".wav", tag="f5")
                 if _synthesize_f5_tts(spoken, audio_path, profile):
                     _apply_voice_profile_wav(audio_path, dict(profile, resample_speed=1.0))
                     synthesized = True
@@ -1081,9 +1172,7 @@ def _play_single_utterance(spoken, profile, my_gen):
                 if not PIPER_MODEL_PATH.exists():
                     _log_voice(f"Piper skipped (missing {PIPER_MODEL_PATH})")
                     continue
-                tmp_wav = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
-                audio_path = tmp_wav.name
-                tmp_wav.close()
+                audio_path = _make_tts_temp_path(".wav", tag="piper")
                 try:
                     piper_voice = _get_piper()
                     if my_gen != _speech_gen:
@@ -1117,10 +1206,9 @@ def _play_single_utterance(spoken, profile, my_gen):
 
             elif eng == "silero":
                 if not SILERO_MODEL_PATH.exists():
+                    _log_voice(f"Silero skipped: model missing ({SILERO_MODEL_PATH})")
                     continue
-                tmp_wav = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
-                audio_path = tmp_wav.name
-                tmp_wav.close()
+                audio_path = _make_tts_temp_path(".wav", tag="silero")
                 try:
                     _save_silero_wav(spoken, audio_path, speaker=silero_speaker, mood=profile.get("_mood", "idle"))
                     if os.path.exists(audio_path) and os.path.getsize(audio_path) > 100:
@@ -1130,13 +1218,12 @@ def _play_single_utterance(spoken, profile, my_gen):
                         used_engine = "silero"
                         used_voice_label = silero_speaker
                         break
+                    _log_voice(f"Silero produced empty wav: {audio_path}")
                 except Exception as exc:
                     _log_voice(f"Silero error: {type(exc).__name__}: {exc or repr(exc)}")
 
             elif eng == "edge":
-                tmp_edge = tempfile.NamedTemporaryFile(suffix=".mp3", delete=False)
-                audio_path = tmp_edge.name
-                tmp_edge.close()
+                audio_path = _make_tts_temp_path(".mp3", tag="edge")
                 try:
                     asyncio.run(
                         asyncio.wait_for(
@@ -1200,28 +1287,38 @@ def _play_single_utterance(spoken, profile, my_gen):
             )
 
         if IS_WINDOWS:
+            play_t0 = time.perf_counter()
+            win_ok = False
             try:
                 _notify_audio_started()
                 if audio_path.endswith(".wav"):
-                    _win_play_wav(audio_path, output_device=out_dev)
+                    win_ok = bool(_win_play_wav(audio_path, output_device=out_dev))
                 else:
-                    _win_play_mp3(audio_path, output_device=out_dev)
+                    win_ok = bool(_win_play_mp3(audio_path, output_device=out_dev))
+                win_play_ms = int((time.perf_counter() - play_t0) * 1000)
+                if win_ok:
+                    _log_voice(
+                        f"win_playback_done engine={used_engine} voice={used_voice_label} "
+                        f"device={out_dev!r} file={audio_path} play_ms={win_play_ms}"
+                    )
+                else:
+                    _log_voice(
+                        f"ERROR: Windows playback failed engine={used_engine} voice={used_voice_label} "
+                        f"device={out_dev!r} file={audio_path} play_ms={win_play_ms}"
+                    )
             except Exception as exc:
-                _log_voice(f"Windows playback error (no silent SAPI fallback): {exc}")
+                _log_voice(f"Windows playback exception (engine={used_engine}, dev={out_dev!r}, file={audio_path}): {exc}")
             finally:
-                _emit_speech_event("play_end", immediate=False)
+                _emit_speech_event("play_end", immediate=not win_ok)
             return
 
         _linux_play_audio(audio_path, output_device=out_dev, my_gen=my_gen, on_start=_notify_audio_started)
         _emit_speech_event("play_end", immediate=False)
     except Exception as exc:
-        _log_voice(f"speak error: {exc}")
+        _log_voice(f"speak error (engine={used_engine}, file={audio_path}): {type(exc).__name__}: {exc}")
     finally:
         if audio_path and not is_cached_file:
-            try:
-                os.remove(audio_path)
-            except OSError:
-                pass
+            _safe_remove_file(audio_path)
 
 
 def _speech_dispatcher_loop():

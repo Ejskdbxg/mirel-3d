@@ -1,0 +1,11 @@
+# TTS and audio playback dependencies for Mirel-3D on Windows 10/11
+# Installed into D:\Mirel-3D\.venv via windows\setup_tts.bat
+numpy>=1.26.0
+requests>=2.31.0
+sounddevice>=0.4.6
+edge-tts>=6.1.12
+piper-tts>=1.2.0
+torch>=2.2.0
+pycaw>=20240210
+comtypes>=1.4.0
+pyttsx3>=2.90

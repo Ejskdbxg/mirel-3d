@@ -27,5 +27,12 @@ if not defined PY_EXE (
     exit /b 1
 )
 
+if exist "windows\tts_doctor.py" (
+    "%PY_EXE%" "windows\tts_doctor.py" %*
+    if errorlevel 1 (
+        pause
+        exit /b %errorlevel%
+    )
+)
 "%PY_EXE%" -c "import voice; voice.check_tts_models(verbose=True); print('[1/2] Testing primary TTS...'); voice.speak('\u041f\u0440\u0438\u0432\u0435\u0442, \u044f \u041c\u0438\u0440\u0435\u043b\u044c! \u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u043e\u0441\u043d\u043e\u0432\u043d\u043e\u0433\u043e \u0433\u043e\u043b\u043e\u0441\u0430.', blocking=True); print('[2/2] Testing Windows SAPI fallback...'); ok = voice._win_sapi_speak('\u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0437\u0430\u043f\u0430\u0441\u043d\u043e\u0433\u043e \u0433\u043e\u043b\u043e\u0441\u0430 \u0412\u0438\u043d\u0434\u043e\u0443\u0441.'); print('SAPI result:', ok)"
 pause
