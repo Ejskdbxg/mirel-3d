@@ -1,6 +1,6 @@
-# Универсальный мост страха для Fabric / NeoForge → Mirel-3D
+# Универсальный мост страха для Fabric / NeoForge / Forge → Mirel-3D
 
-Любой клиентский мод (Fabric или NeoForge) может отправлять сигналы страха на локальный мост Mirel-3D без жёсткой привязки к конкретным хоррор-модам:
+Любой клиентский мод (Fabric, NeoForge или Forge) может отправлять сигналы страха на локальный мост Mirel-3D без жёсткой привязки к конкретным хоррор-модам:
 
 **Endpoint:** `POST http://127.0.0.1:8765/fear_event`  
 **Content-Type:** `application/json`
@@ -64,5 +64,13 @@ public final class MirelFearBridge {
 ```
 
 ### Где вызывать в моде
-- `ClientTickEvents.END_CLIENT_TICK` (Fabric) / `ClientTickEvent.Post` (NeoForge): проверять `player.getHealth()` (дельта HP), `level.getMaxLocalRawBrightness(player.blockPosition())` (темнота), и ближайшие `Entity` в радиусе 18 блоков (враждебные или неизвестные модовые).
-- `ClientReceiveMessageEvents.GAME` / `CHAT` (Fabric) или `ClientChatReceivedEvent` (NeoForge): ловить аномальные сообщения / `§k` глитч-текст.
+- **Fabric:** `ClientTickEvents.END_CLIENT_TICK` + `ClientReceiveMessageEvents.GAME` / `CHAT`
+- **NeoForge:** `ClientTickEvent.Post` + `ClientChatReceivedEvent`
+- **Forge (1.18.2 / 1.19.2 / 1.20.1+):**
+  - Подписка через `MinecraftForge.EVENT_BUS`:
+    - `TickEvent.ClientTickEvent` (`if (event.phase == TickEvent.Phase.END)`): проверять `Minecraft.getInstance().player` (`player.getHealth()`, `level.getMaxLocalRawBrightness(player.blockPosition())`, ближайшие `Entity` в радиусе 18 блоков).
+    - `ClientChatReceivedEvent`: ловить аномальные сообщения / `§k` глитч-текст и шёпот модов.
+  - Порт моста можно читать из `%TEMP%\mirel_3d_port` (Windows) / `/tmp/mirel_3d_port` (Linux), по умолчанию `8765`.
+
+### Без компиляции Java-мода (любая Forge / NeoForge / Fabric сборка)
+Если не хочется собирать `.jar`-мод, можно запустить готовый `minecraft_bot/forge_log_bridge.py` — он в реальном времени читает `latest.log` вашего Forge/NeoForge-лаунчера и отправляет события страха, смерти и хоррор-триггеров в Мирель.

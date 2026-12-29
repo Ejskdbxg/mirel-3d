@@ -62,6 +62,7 @@ def get_mc_config():
         "port": 25565,
         "username": "Mirel",
         "version": "auto",
+        "loader": "auto",
         "mode": "companion_bot",
         "event_cooldown_sec": 5.0,
     }
@@ -141,10 +142,43 @@ def _read_bot_stdout_loop(proc):
             _mc_state["connected"] = False
 
 
+def start_forge_log_bridge(loader="forge", log_path=""):
+    """Запускает безболезненный мост по latest.log для любых Forge / NeoForge / Fabric модпаков."""
+    global _mc_proc
+    script = MC_BOT_DIR / "forge_log_bridge.py"
+    if not script.exists():
+        return "Не найден minecraft_bot/forge_log_bridge.py."
+    cmd = [sys.executable, str(script), "--loader", str(loader or "forge")]
+    if log_path:
+        cmd += ["--log", str(log_path)]
+    try:
+        proc = subprocess.Popen(
+            cmd,
+            cwd=str(MC_BOT_DIR),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        with _mc_lock:
+            _mc_proc = proc
+            _mc_state["connected"] = True
+            _mc_state["mode"] = "observer"
+        _log_mc(f"started forge_log_bridge loader={loader} pid={proc.pid}")
+        return f"Подключила мост сборки ({loader}) — слежу за логом Minecraft и реагирую на события/хоррор-моды!"
+    except Exception as exc:
+        _log_mc(f"forge_log_bridge error: {exc}")
+        return f"Ошибка запуска моста сборки: {exc}"
+
+
 def connect(host=None, port=None, username=None, version=None, mode=None):
-    """Запускает Mineflayer-мост к локальному/LAN-серверу без падения ядра при ошибке."""
+    """Запускает Mineflayer-мост к локальному/LAN-серверу или Forge/NeoForge log-bridge."""
     global _mc_proc
     cfg = get_mc_config()
+    loader = str(cfg.get("loader", "auto") or "auto").lower()
+    if loader == "forge":
+        return start_forge_log_bridge(loader="forge")
     h = str(host or cfg.get("host", "localhost"))
     p = int(port or cfg.get("port", 25565))
     u = str(username or cfg.get("username", "Mirel"))
@@ -163,12 +197,12 @@ def connect(host=None, port=None, username=None, version=None, mode=None):
 
     node = shutil.which("node")
     if not node:
-        _log_mc("connect aborted: node not found in PATH")
-        return "Не найден Node.js для запуска Mineflayer-бота (режим телеметрии /mc_event всё равно работает)."
+        _log_mc("node not found, falling back to forge_log_bridge")
+        return start_forge_log_bridge(loader=loader if loader != "auto" else "forge")
 
     if not (MC_BOT_DIR / "node_modules" / "mineflayer").exists():
-        _log_mc(f"connect aborted: mineflayer missing in {MC_BOT_DIR}")
-        return f"Не найдена библиотека mineflayer в {MC_BOT_DIR} (нужен npm install). События /mc_event всё равно доступны."
+        _log_mc(f"mineflayer missing in {MC_BOT_DIR}, falling back to forge_log_bridge")
+        return start_forge_log_bridge(loader=loader if loader != "auto" else "forge")
 
     try:
         bridge_url = _get_bridge_url()
