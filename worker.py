@@ -1309,22 +1309,6 @@ class MirelWorker:
                 self._say("Погнали!", interrupt=False, mood="happy")
             return
 
-        if any(p in cmd_lower for p in ("сядь на окно", "сядь на край", "присядь", "посиди")) or cmd_lower.strip(" .!?") == "сядь":
-            emit({"event": "body_pose", "pose": "sit"})
-            msg = "Присела поудобнее! Если нужно, скажи «встань»."
-            emit({"event": "msg", "sender": name, "text": msg, "meta": "поза"})
-            if self.voice_enabled and not self.dnd_mode:
-                self._say("Окей, присела!", interrupt=False)
-            return
-
-        if any(p in cmd_lower for p in ("встань обратно", "вставай")) or cmd_lower.strip(" .!?") == "встань":
-            emit({"event": "body_pose", "pose": "stand"})
-            msg = "Встала обратно!"
-            emit({"event": "msg", "sender": name, "text": msg, "meta": "поза"})
-            if self.voice_enabled and not self.dnd_mode:
-                self._say("Встала!", interrupt=False)
-            return
-
         if any(p in cmd_lower for p in ("нарисуй что-нибудь", "нарисуй картинку", "сделай рисунок")):
             from drawing_engine import generate_doodle
             art = generate_doodle(mood="happy", max_items=int(self.config.get("doodle", {}).get("max_gallery_items", 12) or 12))

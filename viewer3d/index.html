@@ -175,7 +175,7 @@
       background: radial-gradient(ellipse at center top, rgba(30, 27, 75, 0.9) 0%, rgba(15, 23, 42, 0.0) 72%);
     }
 
-    #header-gear, #header-mini, #header-sit {
+    #header-gear, #header-mini {
       background: rgba(32, 32, 43, 0.9);
       border: 1px solid rgba(255, 255, 255, 0.10);
       border-radius: 8px;
@@ -184,7 +184,7 @@
       color: #d4d4d8;
       cursor: pointer;
     }
-    #header-gear:hover, #header-mini:hover, #header-sit:hover { color: #fafafa; border-color: rgba(255,255,255,0.28); }
+    #header-gear:hover, #header-mini:hover { color: #fafafa; border-color: rgba(255,255,255,0.28); }
     body.mini-mode #header { opacity: 0.12; transition: opacity 0.25s ease; }
     body.mini-mode #header:hover { opacity: 0.96; }
     body.mini-mode #bottom-panel, body.mini-mode #custom-panel { display: none !important; }
@@ -699,7 +699,6 @@
     <div id="title">✦ Мирель</div>
     <div class="pill" id="mode-pill">Local</div>
     <div class="pill" id="status-pill">Готова</div>
-    <button id="header-sit" title="Сесть / Встать">🪑</button>
     <button id="header-mini" title="Мини-режим">▫</button>
     <button id="header-gear" title="Кастомизация">⚙</button>
   </div>
@@ -1023,13 +1022,6 @@
     const watchToggle = document.getElementById("watch-toggle");
     const gearBtn = document.getElementById("header-gear");
     const miniBtn = document.getElementById("header-mini");
-    const sitBtn = document.getElementById("header-sit");
-    if (sitBtn) {
-      sitBtn.addEventListener("click", () => {
-        bodyPoseMode = (bodyPoseMode === "sit") ? "stand" : "sit";
-        sitBtn.style.opacity = bodyPoseMode === "sit" ? "1" : "0.75";
-      });
-    }
     const memModal = document.getElementById("memory-modal");
     const memOpenBtn = document.getElementById("mem-open-btn");
     const memCloseBtn = document.getElementById("mem-close");
@@ -1038,7 +1030,7 @@
     const lightSlider = document.getElementById("light-slider");
     const wakeToggle = document.getElementById("wake-toggle");
     const walkEnabled = false;
-    let bodyPoseMode = "stand"; // "stand" | "sit" | "dance"
+    let bodyPoseMode = "stand"; // "stand" | "dance"
     let walkPosX = 0;
     let walkDir = 1;
     let walkPhase = 0;
@@ -2097,9 +2089,7 @@
             }
           } else if (ev.event === "body_pose") {
             const reqPose = String(ev.pose || "").toLowerCase();
-            bodyPoseMode = (reqPose === "sit" || reqPose === "dance") ? reqPose : "stand";
-            const sitB = document.getElementById("header-sit");
-            if (sitB) sitB.style.opacity = bodyPoseMode === "sit" ? "1" : "0.75";
+            bodyPoseMode = (reqPose === "dance") ? "dance" : "stand";
           } else if (ev.event === "show_art") {
             const item = ev.item || {};
             const card = document.getElementById("art-card");
@@ -2498,12 +2488,6 @@
         target.rArmX = -0.48; target.rArmY = 0.28; target.rArmZ = 1.08;
         target.rForeY = 1.18; target.rForeZ = 0.06;
         target.spineX = 0.02;
-      } else if (bodyPoseMode === "sit") {
-        // Сидит на краю: корпус прямой, руки мягко опущены по бокам на край опоры
-        const sway = Math.sin(t * 1.4) * 0.02;
-        target.lArmX = 0.06; target.lArmY = -0.08; target.lArmZ = -1.16; target.lForeY = -0.14; target.lHandZ = 0.12;
-        target.rArmX = 0.06; target.rArmY = 0.08; target.rArmZ = 1.16; target.rForeY = 0.14; target.rHandZ = -0.12;
-        target.spineX = -0.03; target.spineZ = sway;
       } else if (state === "idle") {
         // Живая смена естественных стоек каждые ~9 секунд (без деревянной стойки смирно)
         const idleVariant = Math.floor(t / 9.0) % 3;
@@ -2918,7 +2902,7 @@
         walkPausedForWindow = Boolean(hasFear || isSpeechOrIntent || grooveActive || spawnEmergeActive || patActive || gamingSafe);
 
         const danceActive = Boolean(
-          danceMixer && danceAction && !hasFear && bodyPoseMode !== "sit" && (bodyPoseMode === "dance" || effectiveState === "music" || grooveActive)
+          danceMixer && danceAction && !hasFear && (bodyPoseMode === "dance" || effectiveState === "music" || grooveActive)
         );
         if (danceActive) {
           if (!dancePlaying) {
@@ -2970,23 +2954,11 @@
 
         let targetYaw = 0;
         let legSwing = 0;
-        let lUpperLegX = 0;
-        let rUpperLegX = 0;
         let lKneeBend = 0;
         let rKneeBend = 0;
         let walkBob = 0;
-        let sitOffsetY = 0;
 
-        if (bodyPoseMode === "sit" && !hasFear) {
-          // Сидит на краю: бёдра вперёд на ~90°, голени вниз, слегка болтает ножками
-          const dangle = Math.sin(t * 2.2);
-          lUpperLegX = -1.45 + dangle * 0.05;
-          rUpperLegX = -1.45 - dangle * 0.05;
-          lKneeBend = 1.48 + Math.sin(t * 2.2 + 0.4) * 0.10;
-          rKneeBend = 1.48 - Math.sin(t * 2.2 + 0.4) * 0.10;
-          sitOffsetY = -0.32;
-          targetYaw = 0;
-        } else if (grooveActive) {
+        if (grooveActive) {
           jumpState = "idle";
           jumpOffsetY += (0 - jumpOffsetY) * (1 - Math.exp(-8.0 * dt));
           const grooveAmp = gamingSafe ? 0.35 : (0.55 + smoothBeatEnergy * 0.65);
@@ -3077,7 +3049,7 @@
           }
         }
         const finalX = Number.isFinite(walkPosX) ? Math.max(-0.28, Math.min(0.28, walkPosX)) : 0;
-        const rawY = jumpOffsetY + walkBob + emergeOffsetY + sitOffsetY;
+        const rawY = jumpOffsetY + walkBob + emergeOffsetY;
         const finalY = Number.isFinite(floorY) && Number.isFinite(rawY) ? (floorY + rawY) : 0;
         const finalYaw = Number.isFinite(walkYaw) ? walkYaw : 0;
         currentVrm.scene.visible = true;
@@ -3087,10 +3059,8 @@
         currentVrm.scene.rotation.y = finalYaw;
 
         const legDamp = 1 - Math.exp(-10.0 * dt);
-        const lHipTarget = bodyPoseMode === "sit" && !hasFear ? lUpperLegX : legSwing;
-        const rHipTarget = bodyPoseMode === "sit" && !hasFear ? rUpperLegX : -legSwing;
-        if (cachedBones.lUpperLeg) cachedBones.lUpperLeg.rotation.x += (lHipTarget - cachedBones.lUpperLeg.rotation.x) * legDamp;
-        if (cachedBones.rUpperLeg) cachedBones.rUpperLeg.rotation.x += (rHipTarget - cachedBones.rUpperLeg.rotation.x) * legDamp;
+        if (cachedBones.lUpperLeg) cachedBones.lUpperLeg.rotation.x += (legSwing - cachedBones.lUpperLeg.rotation.x) * legDamp;
+        if (cachedBones.rUpperLeg) cachedBones.rUpperLeg.rotation.x += (-legSwing - cachedBones.rUpperLeg.rotation.x) * legDamp;
         if (cachedBones.lLowerLeg) cachedBones.lLowerLeg.rotation.x += (lKneeBend - cachedBones.lLowerLeg.rotation.x) * legDamp;
         if (cachedBones.rLowerLeg) cachedBones.rLowerLeg.rotation.x += (rKneeBend - cachedBones.rLowerLeg.rotation.x) * legDamp;
         if (walkEnabled && !busyForWalk && jumpState === "idle") {
