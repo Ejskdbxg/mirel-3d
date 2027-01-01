@@ -67,6 +67,13 @@
     "lip_sync_offset_ms": 0,
     "tts_gain": 1.0,
     "sfx_gain": 0.45,
+    "fish_audio": {
+      "enabled": false,
+      "api_key": "",
+      "model": "s3-pro-free",
+      "reference_id": "",
+      "timeout_sec": 12
+    },
     "profiles": {
       "mirel": {
         "edge_voice": "ru-RU-SvetlanaNeural",

@@ -82,6 +82,7 @@ _current_player = None
 _speech_lock = threading.Lock()
 _speech_gen = 0
 _edge_cooldown_until = 0.0
+_fish_cooldown_until = 0.0
 _speaking_event = threading.Event()
 _last_speech_end_ts = 0.0
 _last_barge_in_ts = 0.0
@@ -103,6 +104,13 @@ DEFAULT_AUDIO_CFG = {
     "lip_sync_offset_ms": 0,
     "tts_gain": 1.0,
     "sfx_gain": 0.45,
+    "fish_audio": {
+        "enabled": False,
+        "api_key": "",
+        "model": "s3-pro-free",
+        "reference_id": "",
+        "timeout_sec": 12,
+    },
 }
 
 DEFAULT_VOICE_PROFILES = {
@@ -150,6 +158,7 @@ def get_audio_config():
         return _AUDIO_CFG_CACHE["data"]
 
     out = dict(DEFAULT_AUDIO_CFG)
+    out["fish_audio"] = dict(DEFAULT_AUDIO_CFG["fish_audio"])
     out["profiles"] = {k: dict(v) for k, v in DEFAULT_VOICE_PROFILES.items()}
     try:
         if cfg_path.exists():
@@ -160,6 +169,8 @@ def get_audio_config():
                 for k in ("primary_engine", "allow_robotic_fallback", "output_device", "input_device", "lip_sync_offset_ms", "tts_gain", "sfx_gain"):
                     if k in audio:
                         out[k] = audio[k]
+                if isinstance(audio.get("fish_audio"), dict):
+                    out["fish_audio"].update(audio["fish_audio"])
                 if isinstance(audio.get("profiles"), dict):
                     for pid, pdata in audio["profiles"].items():
                         if isinstance(pdata, dict):
@@ -190,16 +201,19 @@ def get_voice_profile_cfg(profile_name=None):
     prof["_lip_sync_offset_ms"] = int(audio_cfg.get("lip_sync_offset_ms", 0) or 0)
     prof["_tts_gain"] = float(audio_cfg.get("tts_gain", 1.0))
     prof["_sfx_gain"] = float(audio_cfg.get("sfx_gain", 0.45))
+    prof["_fish_audio"] = dict(audio_cfg.get("fish_audio") or {})
     return prof
 
 
 def check_tts_models(verbose=True):
-    """Явная проверка целевого и доступных TTS-движков (F5-TTS / EdgeTTS / Silero) без тихого отката."""
+    """Явная проверка целевого и доступных TTS-движков (F5-TTS / Fish / EdgeTTS / Silero) без тихого отката."""
     import importlib.util
     audio_cfg = get_audio_config()
     primary = str(audio_cfg.get("primary_engine", "edge")).lower().strip()
     allow_robotic = bool(audio_cfg.get("allow_robotic_fallback", False))
 
+    fish_cfg = audio_cfg.get("fish_audio") or {}
+    fish_ok = bool(fish_cfg.get("enabled") and (str(fish_cfg.get("api_key", "")).strip() or os.environ.get("FISH_API_KEY", "").strip()))
     f5_ok = importlib.util.find_spec("f5_tts") is not None
     silero_ok = SILERO_MODEL_PATH.exists() and importlib.util.find_spec("torch") is not None
     edge_ok = importlib.util.find_spec("edge_tts") is not None
@@ -209,6 +223,7 @@ def check_tts_models(verbose=True):
     status = {
         "primary_engine": primary,
         "allow_robotic_fallback": allow_robotic,
+        "fish": fish_ok,
         "f5_tts": f5_ok,
         "edge": edge_ok,
         "silero": silero_ok,
@@ -219,12 +234,13 @@ def check_tts_models(verbose=True):
     if verbose:
         _log_voice(
             f"TTS startup check: primary={primary} allow_robotic_fallback={allow_robotic} | "
+            f"FishAudio={'OK' if fish_ok else 'OFF'}, "
             f"EdgeTTS={'OK' if edge_ok else 'MISSING'}, "
             f"Silero={'OK' if silero_ok else 'OFF/no torch'} ({SILERO_MODEL_PATH.name}), "
             f"F5-TTS={'OK' if f5_ok else 'NOT_INSTALLED'}, "
             f"Piper={'OK(disabled)' if (piper_ok and not allow_robotic) else ('OK' if piper_ok else 'MISSING')}"
         )
-        if primary in ("edge", "silero", "f5_tts") and not status.get(primary):
+        if primary in ("edge", "silero", "f5_tts", "fish") and not status.get(primary):
             _log_voice(f"ERROR: Target TTS engine '{primary}' is NOT ready on this node! Robotic fallback is blocked.")
     return status
 
@@ -1100,6 +1116,51 @@ def play_scream_or_gasp(profile_name=None, kind="gasp", fallback_text="А-а!", 
     return f"sfx:{sfx_path.name}"
 
 
+def _synthesize_fish_audio(text, out_path, profile):
+    """Синтез речи через Fish Audio API (https://api.fish.audio/v1/tts) в WAV с авто-откатом на Silero при ошибке."""
+    global _fish_cooldown_until
+    fish_cfg = profile.get("_fish_audio") or {}
+    primary = profile.get("_primary_engine", "silero")
+    enabled = bool(fish_cfg.get("enabled")) or (primary == "fish")
+    api_key = str(fish_cfg.get("api_key") or os.environ.get("FISH_API_KEY") or "").strip()
+    if not enabled or not api_key:
+        return False
+    if time.time() < _fish_cooldown_until:
+        return False
+    try:
+        import requests
+    except Exception:
+        return False
+
+    model = str(fish_cfg.get("model") or "s3-pro-free").strip()
+    ref_id = str(profile.get("fish_reference_id") or fish_cfg.get("reference_id") or "").strip()
+    timeout_sec = float(fish_cfg.get("timeout_sec") or 12.0)
+    payload = {
+        "text": str(text),
+        "format": "wav",
+    }
+    if ref_id:
+        payload["reference_id"] = ref_id
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "model": model,
+    }
+    try:
+        resp = requests.post("https://api.fish.audio/v1/tts", headers=headers, json=payload, timeout=timeout_sec)
+        if resp.status_code == 200 and resp.content and len(resp.content) > 500:
+            Path(out_path).write_bytes(resp.content)
+            return True
+        if resp.status_code in (401, 402, 403, 429):
+            _fish_cooldown_until = time.time() + 60.0
+        _log_voice(f"Fish Audio HTTP {resp.status_code}: {resp.text[:160]}")
+        return False
+    except Exception as exc:
+        _fish_cooldown_until = time.time() + 20.0
+        _log_voice(f"Fish Audio error: {type(exc).__name__}: {exc}")
+        return False
+
+
 def _synthesize_f5_tts(text, out_path, profile):
     """Опциональный слот под выразительный движок клонирования речи (F5-TTS) без жёсткого требования при старте."""
     import importlib.util
@@ -1189,19 +1250,32 @@ def _play_single_utterance(spoken, profile, my_gen):
 
     # Порядок попыток только среди живых движков (без молчаливого отката на espeak/pyttsx3/SAPI/робота)
     allow_robotic = bool(profile.get("_allow_robotic_fallback", False))
-    base_order = ["f5_tts", "edge", "silero"]
+    fish_cfg = profile.get("_fish_audio") or {}
+    fish_active = bool(fish_cfg.get("enabled") and (str(fish_cfg.get("api_key", "")).strip() or os.environ.get("FISH_API_KEY", "").strip()))
+    base_order = ["f5_tts", "fish", "edge", "silero"]
     if allow_robotic:
         base_order += ["piper", "sapi"]
     elif primary in ("piper", "sapi"):
         base_order = [primary] + base_order
-    order = ([primary] if primary in base_order else []) + [e for e in base_order if e != primary]
+    if fish_active and primary not in ("fish", "f5_tts"):
+        order = ["fish"] + [e for e in base_order if e != "fish"]
+    else:
+        order = ([primary] if primary in base_order else []) + [e for e in base_order if e != primary]
 
     synth_t0 = time.perf_counter()
     try:
         for eng in ([] if synthesized else order):
             if my_gen != _speech_gen:
                 return
-            if eng == "f5_tts":
+            if eng == "fish":
+                audio_path = _make_tts_temp_path(".wav", tag="fish")
+                if _synthesize_fish_audio(spoken, audio_path, profile):
+                    _apply_voice_profile_wav(audio_path, dict(profile, resample_speed=1.0))
+                    synthesized = True
+                    used_engine = "fish"
+                    used_voice_label = str((profile.get("_fish_audio") or {}).get("model") or "s3-pro-free")
+                    break
+            elif eng == "f5_tts":
                 audio_path = _make_tts_temp_path(".wav", tag="f5")
                 if _synthesize_f5_tts(spoken, audio_path, profile):
                     _apply_voice_profile_wav(audio_path, dict(profile, resample_speed=1.0))
