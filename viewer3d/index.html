@@ -785,6 +785,7 @@
   <script type="module">
     import * as THREE from "three";
     import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
     import { OrbitControls } from "three/addons/controls/OrbitControls.js";
     import { VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
 
@@ -1407,6 +1408,107 @@
     }
 
     // ─── Load VRM dynamically (allows switching characters via Settings ⚙!) ───
+    let danceMixer = null;
+    let danceAction = null;
+    let dancePlaying = false;
+
+    const MIXAMO_VRM_RIG_MAP = {
+      mixamorigHips: "hips",
+      mixamorigSpine: "spine",
+      mixamorigSpine1: "chest",
+      mixamorigSpine2: "upperChest",
+      mixamorigNeck: "neck",
+      mixamorigHead: "head",
+      mixamorigLeftShoulder: "leftShoulder",
+      mixamorigLeftArm: "leftUpperArm",
+      mixamorigLeftForeArm: "leftLowerArm",
+      mixamorigLeftHand: "leftHand",
+      mixamorigRightShoulder: "rightShoulder",
+      mixamorigRightArm: "rightUpperArm",
+      mixamorigRightForeArm: "rightLowerArm",
+      mixamorigRightHand: "rightHand",
+      mixamorigLeftUpLeg: "leftUpperLeg",
+      mixamorigLeftLeg: "leftLowerLeg",
+      mixamorigLeftFoot: "leftFoot",
+      mixamorigLeftToeBase: "leftToes",
+      mixamorigRightUpLeg: "rightUpperLeg",
+      mixamorigRightLeg: "rightLowerLeg",
+      mixamorigRightFoot: "rightFoot",
+      mixamorigRightToeBase: "rightToes",
+    };
+
+    async function loadMixamoAnimation(url, vrm) {
+      const fbxLoader = new FBXLoader();
+      const asset = await fbxLoader.loadAsync(url);
+      const clip = THREE.AnimationClip.findByName(asset.animations, "mixamo.com") || asset.animations[0];
+      if (!clip) throw new Error("No animation clip in FBX");
+
+      const tracks = [];
+      const restRotationInverse = new THREE.Quaternion();
+      const parentRestWorldRotation = new THREE.Quaternion();
+      const _quatA = new THREE.Quaternion();
+      const _vec3 = new THREE.Vector3();
+
+      const motionHips = asset.getObjectByName("mixamorigHips");
+      const motionHipsHeight = motionHips ? Math.abs(motionHips.position.y) : 100.0;
+      const vrmHips = vrm.humanoid?.getNormalizedBoneNode("hips");
+      const vrmHipsY = vrmHips ? vrmHips.getWorldPosition(_vec3).y : 0.9;
+      const vrmRootY = vrm.scene.getWorldPosition(_vec3).y;
+      const hipsScale = Math.abs(vrmHipsY - vrmRootY) / Math.max(1e-4, motionHipsHeight);
+      const isVrm0 = String(vrm.meta?.metaVersion || "0") === "0";
+
+      clip.tracks.forEach((track) => {
+        const split = track.name.split(".");
+        const mixamoRigName = split[0];
+        const vrmBoneName = MIXAMO_VRM_RIG_MAP[mixamoRigName];
+        const vrmNodeName = vrmBoneName ? vrm.humanoid?.getNormalizedBoneNode(vrmBoneName)?.name : null;
+        const mixamoNode = asset.getObjectByName(mixamoRigName);
+        if (!vrmNodeName || !mixamoNode) return;
+
+        const propName = split[1];
+        mixamoNode.getWorldQuaternion(restRotationInverse).invert();
+        if (mixamoNode.parent) {
+          mixamoNode.parent.getWorldQuaternion(parentRestWorldRotation);
+        } else {
+          parentRestWorldRotation.identity();
+        }
+
+        if (track instanceof THREE.QuaternionKeyframeTrack) {
+          const vals = track.values.slice();
+          for (let i = 0; i < vals.length; i += 4) {
+            _quatA.fromArray(vals, i);
+            _quatA.premultiply(parentRestWorldRotation).multiply(restRotationInverse);
+            _quatA.toArray(vals, i);
+          }
+          tracks.push(new THREE.QuaternionKeyframeTrack(
+            `${vrmNodeName}.${propName}`,
+            track.times,
+            vals.map((v, i) => (isVrm0 && i % 2 === 0 ? -v : v))
+          ));
+        } else if (track instanceof THREE.VectorKeyframeTrack && propName === "position" && vrmBoneName === "hips") {
+          const vals = track.values.map((v, i) => (isVrm0 && i % 3 !== 1 ? -v : v) * hipsScale);
+          tracks.push(new THREE.VectorKeyframeTrack(`${vrmNodeName}.${propName}`, track.times, vals));
+        }
+      });
+
+      return new THREE.AnimationClip("mixamoDance", clip.duration, tracks);
+    }
+
+    async function initDanceAnimation(vrm) {
+      danceMixer = null;
+      danceAction = null;
+      dancePlaying = false;
+      try {
+        const clip = await loadMixamoAnimation("../assets/animations/dance.fbx", vrm);
+        danceMixer = new THREE.AnimationMixer(vrm.scene);
+        danceAction = danceMixer.clipAction(clip);
+        danceAction.setLoop(THREE.LoopRepeat);
+        queueLog3D(`Mixamo dance.fbx loaded (${clip.duration.toFixed(2)}s, ${clip.tracks.length} tracks)`, true);
+      } catch (err) {
+        queueLog3D(`Mixamo dance.fbx skip/fallback: ${err?.message || err}`, true);
+      }
+    }
+
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMLoaderPlugin(parser));
 
@@ -1554,6 +1656,7 @@
           // Запускаем анимацию spawn_emerge (вылезание снизу экрана к floorY) без открытия рта
           spawnEmergeActive = true;
           spawnEmergeStartAt = performance.now();
+          initDanceAnimation(vrm);
         },
         undefined,
         (err) => {
@@ -2813,6 +2916,32 @@
         const effectiveState = hasFear ? currentState : (isSpeechOrIntent ? currentState : (grooveActive ? "music" : currentState));
         walkPausedForWindow = Boolean(hasFear || isSpeechOrIntent || grooveActive || spawnEmergeActive || patActive || gamingSafe);
 
+        const danceActive = Boolean(
+          danceMixer && danceAction && !hasFear && bodyPoseMode !== "sit" && (effectiveState === "music" || grooveActive)
+        );
+        if (danceActive) {
+          if (!dancePlaying) {
+            danceAction.reset().play();
+            dancePlaying = true;
+          }
+          danceMixer.update(dt);
+          currentVrm.scene.visible = true;
+          currentVrm.scene.scale.setScalar(1.0);
+          currentVrm.scene.position.x = Number.isFinite(walkPosX) ? Math.max(-0.28, Math.min(0.28, walkPosX)) : 0;
+          currentVrm.scene.position.y = Number.isFinite(floorY) ? floorY : 0;
+          currentVrm.scene.rotation.y = 0;
+          if (animeFx && head) {
+            head.getWorldPosition(_tmpVecA);
+            _tmpVecA.project(camera);
+            animeFx.style.left = `${(_tmpVecA.x * 0.5 + 0.5) * window.innerWidth}px`;
+            animeFx.style.top = `${(-_tmpVecA.y * 0.5 + 0.5) * window.innerHeight - 10}px`;
+          }
+        } else {
+          if (dancePlaying && danceAction) {
+            danceAction.stop();
+            dancePlaying = false;
+          }
+
         // Layer 1 & 2: Pose + Gentle Feminine Breathing (with separate damping per chain)
         const target = computePoseTarget(t, activeMoods, effectiveState);
         applyBreathingLayer(t, target, activeMoods.wave);
@@ -3072,6 +3201,7 @@
         else if (activeMoods.smug) rimLight.color.setHex(0xfbbf24);
 
         // Layers 4, 5 & 6: Facial Mood + Lip-Sync + Gaze/Blink (strictly separated!)
+        } // end if (!danceActive)
         resetExpressions(currentVrm);
         const { skipBlink } = applyFacialMoodLayer(currentVrm, dt, t, activeMoods, effectiveState);
         applyLipSyncLayer(currentVrm, dt, t, lipSyncActive);
