@@ -2363,29 +2363,30 @@
         target.lArmX = -0.18; target.lArmY = -0.25; target.lArmZ = -1.24; target.lForeY = -0.65;
         target.spineZ = -0.025;
       } else if (state === "speaking") {
-        const g1 = Math.sin(t * 3.4);
-        const g2 = Math.cos(t * 2.5);
-        const g3 = Math.sin(t * 1.7);
-        target.rArmX = -0.44 + g1 * 0.12; target.rArmY = 0.36 + g3 * 0.08; target.rArmZ = 1.10 + g2 * 0.06;
-        target.rForeY = 1.18 + g1 * 0.18; target.rForeZ = 0.08 + g2 * 0.05; target.rHandZ = g1 * 0.12;
-        target.lArmX = -0.32 - g2 * 0.10; target.lArmY = -0.30 - g3 * 0.06; target.lArmZ = -1.12 - g1 * 0.05;
-        target.lForeY = -0.92 - g2 * 0.16; target.lForeZ = -0.06 - g1 * 0.04; target.lHandZ = -g2 * 0.10;
-        target.spineX = 0.02 + g3 * 0.02; target.spineZ = g2 * 0.025;
+        // Естественный разговорный жест: левая рука спокойно вдоль тела, правая мягко жестикулирует
+        const g1 = Math.sin(t * 3.2);
+        const g2 = Math.cos(t * 2.1);
+        target.lArmX = -0.08; target.lArmY = -0.10; target.lArmZ = -1.28;
+        target.lForeY = -0.38 - g2 * 0.06; target.lForeZ = -0.05; target.lHandZ = 0.06;
+        target.rArmX = -0.22 + g1 * 0.05; target.rArmY = 0.22; target.rArmZ = 1.20 + g2 * 0.03;
+        target.rForeY = 0.78 + g1 * 0.14; target.rForeZ = 0.06; target.rHandZ = g1 * 0.09;
+        target.spineX = 0.015; target.spineZ = g2 * 0.018;
       } else if (state === "listening") {
-        target.lArmX = -0.20; target.lArmY = -0.32; target.lArmZ = -1.24; target.lForeY = -0.68;
-        target.rArmX = -0.20; target.rArmY = 0.32; target.rArmZ = 1.24; target.rForeY = 0.68;
-        target.spineX = 0.04;
+        target.lArmX = -0.10; target.lArmY = -0.16; target.lArmZ = -1.26; target.lForeY = -0.45;
+        target.rArmX = -0.10; target.rArmY = 0.16; target.rArmZ = 1.26; target.rForeY = 0.45;
+        target.spineX = 0.035;
       } else if (state === "music") {
+        // Ритмичное покачивание плечами и руками без «рук зомби» перед грудью
         const beat = Math.sin(t * 4.4);
         const beat2 = Math.cos(t * 2.2);
-        const amp = gamingSafe ? 0.5 : (0.8 + smoothBeatEnergy * 0.85);
-        target.lArmX = -0.42 + beat * 0.22 * amp; target.lArmY = -0.28; target.lArmZ = -1.04 - beat2 * 0.14 * amp;
-        target.lForeY = -1.10 + Math.cos(t * 4.4) * 0.24 * amp;
-        target.rArmX = -0.42 - beat * 0.22 * amp; target.rArmY = 0.28; target.rArmZ = 1.04 + beat2 * 0.14 * amp;
-        target.rForeY = 1.10 - Math.cos(t * 4.4) * 0.24 * amp;
-        target.lHandZ = beat * 0.14 * amp; target.rHandZ = -beat * 0.14 * amp;
-        target.spineZ = beat2 * 0.055 * amp;
-        target.spineX = Math.sin(t * 8.8) * 0.025 * amp;
+        const amp = gamingSafe ? 0.5 : (0.75 + smoothBeatEnergy * 0.75);
+        target.lArmX = -0.12 + beat * 0.08 * amp; target.lArmY = -0.16; target.lArmZ = -1.22 - beat2 * 0.08 * amp;
+        target.lForeY = -0.64 + Math.cos(t * 4.4) * 0.14 * amp;
+        target.rArmX = -0.12 - beat * 0.08 * amp; target.rArmY = 0.16; target.rArmZ = 1.22 + beat2 * 0.08 * amp;
+        target.rForeY = 0.64 - Math.cos(t * 4.4) * 0.14 * amp;
+        target.lHandZ = beat * 0.08 * amp; target.rHandZ = -beat * 0.08 * amp;
+        target.spineZ = beat2 * 0.045 * amp;
+        target.spineX = Math.sin(t * 8.8) * 0.02 * amp;
       } else if (signboardVisible) {
         // Оверлей-плакат привязан к позе: обе руки мягко поддерживают табличку перед собой
         target.lArmX = -0.48; target.lArmY = -0.28; target.lArmZ = -1.08;
@@ -2394,25 +2395,23 @@
         target.rForeY = 1.18; target.rForeZ = 0.06;
         target.spineX = 0.02;
       } else if (bodyPoseMode === "sit") {
-        // Поза сидя на краю окна/экрана: лёгкий наклон вперёд, руки расслабленно опираются по бокам
-        const sway = Math.sin(t * 1.4) * 0.025;
-        target.lArmX = 0.10; target.lArmY = -0.14; target.lArmZ = -1.06; target.lForeY = -0.36;
-        target.rArmX = 0.10; target.rArmY = 0.14; target.rArmZ = 1.06; target.rForeY = 0.36;
-        target.spineX = 0.06; target.spineZ = sway;
+        // Сидит на краю: корпус прямой, руки мягко опущены по бокам на край опоры
+        const sway = Math.sin(t * 1.4) * 0.02;
+        target.lArmX = 0.06; target.lArmY = -0.08; target.lArmZ = -1.16; target.lForeY = -0.14; target.lHandZ = 0.12;
+        target.rArmX = 0.06; target.rArmY = 0.08; target.rArmZ = 1.16; target.rForeY = 0.14; target.rHandZ = -0.12;
+        target.spineX = -0.03; target.spineZ = sway;
       } else if (state === "idle") {
         // Живая смена естественных стоек каждые ~9 секунд (без деревянной стойки смирно)
         const idleVariant = Math.floor(t / 9.0) % 3;
-        const sway = Math.sin(t * 0.9) * 0.022;
+        const sway = Math.sin(t * 0.9) * 0.02;
         if (idleVariant === 1) {
-          // Одна рука чуть согнута у пояса, лёгкий перенос веса
-          target.rArmX = -0.24; target.rArmY = 0.32; target.rArmZ = 1.14; target.rForeY = 1.08;
-          target.lArmX = -0.08; target.lArmY = -0.12; target.lArmZ = -1.26; target.lForeY = -0.42;
-          target.spineZ = -0.028 + sway;
+          target.rArmX = -0.14; target.rArmY = 0.20; target.rArmZ = 1.22; target.rForeY = 0.72;
+          target.lArmX = -0.06; target.lArmY = -0.08; target.lArmZ = -1.28; target.lForeY = -0.34;
+          target.spineZ = -0.024 + sway;
         } else if (idleVariant === 2) {
-          // Руки мягко заведены вперёд/слегка сцеплены
-          target.lArmX = -0.22; target.lArmY = -0.30; target.lArmZ = -1.16; target.lForeY = -0.82;
-          target.rArmX = -0.22; target.rArmY = 0.30; target.rArmZ = 1.16; target.rForeY = 0.82;
-          target.spineZ = 0.022 + sway;
+          target.lArmX = -0.12; target.lArmY = -0.18; target.lArmZ = -1.24; target.lForeY = -0.58;
+          target.rArmX = -0.12; target.rArmY = 0.18; target.rArmZ = 1.24; target.rForeY = 0.58;
+          target.spineZ = 0.020 + sway;
         } else {
           target.spineZ = sway;
         }
@@ -2849,14 +2848,14 @@
         let sitOffsetY = 0;
 
         if (bodyPoseMode === "sit" && !hasFear) {
-          // Сидит на краю окна/экрана и слегка болтает ножками
-          const dangle = Math.sin(t * 2.3);
-          lUpperLegX = -1.32 + dangle * 0.06;
-          rUpperLegX = -1.32 - dangle * 0.06;
-          lKneeBend = 1.38 + Math.sin(t * 2.3 + 0.5) * 0.12;
-          rKneeBend = 1.38 - Math.sin(t * 2.3 + 0.5) * 0.12;
-          sitOffsetY = -0.34;
-          targetYaw = Math.sin(t * 0.7) * 0.04;
+          // Сидит на краю: бёдра вперёд на ~90°, голени вниз, слегка болтает ножками
+          const dangle = Math.sin(t * 2.2);
+          lUpperLegX = -1.45 + dangle * 0.05;
+          rUpperLegX = -1.45 - dangle * 0.05;
+          lKneeBend = 1.48 + Math.sin(t * 2.2 + 0.4) * 0.10;
+          rKneeBend = 1.48 - Math.sin(t * 2.2 + 0.4) * 0.10;
+          sitOffsetY = -0.32;
+          targetYaw = 0;
         } else if (grooveActive) {
           jumpState = "idle";
           jumpOffsetY += (0 - jumpOffsetY) * (1 - Math.exp(-8.0 * dt));
