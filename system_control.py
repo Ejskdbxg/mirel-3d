@@ -1915,10 +1915,62 @@ _IMPORTANT_PKG_RE = re.compile(
 )
 
 
+def _check_windows_winget_updates():
+    """Проверяет доступные обновления программ на Windows через winget upgrade."""
+    winget_bin = shutil.which("winget")
+    if not winget_bin:
+        return {"ok": False, "count": 0, "highlights": [], "text": "Менеджер пакетов winget не найден на этом ПК."}
+    try:
+        kwargs = {
+            "capture_output": True,
+            "text": True,
+            "encoding": "utf-8",
+            "errors": "replace",
+            "timeout": 25,
+            "check": False,
+        }
+        if hasattr(subprocess, "CREATE_NO_WINDOW"):
+            kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
+        res = subprocess.run([winget_bin, "upgrade", "--accept-source-agreements"], **kwargs)
+    except Exception as exc:
+        return {"ok": False, "count": 0, "highlights": [], "text": f"Не удалось проверить обновления через winget: {exc}"}
+
+    raw_lines = [ln.rstrip() for ln in (res.stdout or "").splitlines()]
+    sep_idx = -1
+    for i, ln in enumerate(raw_lines):
+        if re.match(r"^-{5,}\s*$", ln.strip()):
+            sep_idx = i
+            break
+
+    packages = []
+    if sep_idx >= 0:
+        for ln in raw_lines[sep_idx + 1:]:
+            s = ln.strip()
+            if not s:
+                break
+            low = s.lower()
+            if re.match(r"^\d+\s+(upgrade|upgrades|обновлен)", low) or "available" in low and "  " not in s:
+                break
+            cols = re.split(r"\s{2,}", s)
+            if len(cols) >= 2 and cols[0]:
+                packages.append(cols[0])
+
+    total = len(packages)
+    if total == 0:
+        return {"ok": True, "count": 0, "highlights": [], "text": "Все программы через winget уже обновлены до последних версий!"}
+
+    highlights = [p for p in packages if _IMPORTANT_PKG_RE.search(p)]
+    top_show = highlights[:5] or packages[:5]
+    hl_part = f" Важные: {', '.join(top_show)}." if top_show else ""
+    msg = f"Через winget доступно обновлений программ: {total}.{hl_part} Если хочешь обновить — скажи «обнови программы»."
+    _log_sys(f"action=check_updates_win total={total} highlights={top_show!r}")
+    return {"ok": True, "count": total, "highlights": top_show, "text": msg}
+
+
 def check_system_updates():
-    """Проверяет доступные обновления пакетов Linux (checkupdates / pacman -Qu + AUR) и выделяет важные пакеты."""
+    """Проверяет доступные обновления пакетов (Linux: pacman/AUR, Windows: winget) и выделяет важные пакеты."""
     if IS_WINDOWS:
-        return {"ok": False, "count": 0, "highlights": [], "text": "Проверка обновлений пакетов сейчас доступна на Linux (Arch/CachyOS)."}
+        return _check_windows_winget_updates()
     lines = []
     try:
         if shutil.which("checkupdates"):
@@ -1965,9 +2017,21 @@ def check_system_updates():
 
 
 def upgrade_system_packages():
-    """Проверяет Arch News и запускает обновление системы (paru/yay/pacman -Syu) в терминале."""
+    """Запускает обновление системы/программ (Linux: paru/yay/pacman -Syu, Windows: winget upgrade --all)."""
     if IS_WINDOWS:
-        return _result(False, "Автообновление пакетов сейчас поддерживается на Linux.", "upgrade_system")
+        winget_bin = shutil.which("winget")
+        if not winget_bin:
+            return _result(False, "Менеджер пакетов winget не найден на этом ПК.", "upgrade_system")
+        try:
+            subprocess.Popen(
+                ["cmd", "/c", "start", "Mirel - Обновление программ", "cmd", "/k",
+                 "winget upgrade --all --accept-package-agreements --accept-source-agreements"],
+                shell=False,
+            )
+            _log_sys("action=upgrade_system_win tool=winget")
+            return _result(True, "Открыла окно консоли для обновления программ через winget.", "upgrade_system")
+        except Exception as exc:
+            return _result(False, f"Не удалось запустить winget upgrade: {exc}", "upgrade_system", exc)
     from adapters.arch_wiki import check_arch_news_warnings
     news_warns = check_arch_news_warnings(limit=3)
     warn_note = f" Внимание, в новостях Arch есть важное предупреждение: {news_warns[0]}." if news_warns else ""

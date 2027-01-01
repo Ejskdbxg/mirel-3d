@@ -1194,6 +1194,40 @@ class MirelWorker:
                 self._say(msg)
             return
 
+        m_vclick = __import__("re").match(
+            r"^(?:(дважды|двойным\s+кликом)\s+)?(?:(правой\s+кнопкой|пкм)\s+)?(?:кликни|нажми|ткни)\s+(?:(правой\s+кнопкой|пкм)\s+)?(?:на\s+кнопку|на\s+иконку|по\s+кнопке|на|по|в)\s+(.+)$",
+            cmd_lower.strip(" .!?"),
+        )
+        if m_vclick:
+            is_double = bool(m_vclick.group(1))
+            is_right = bool(m_vclick.group(2) or m_vclick.group(3))
+            target_raw = (m_vclick.group(4) or "").strip()
+            _kb_keys = (
+                "enter", "энтер", "пробел", "space", "esc", "escape", "tab", "таб",
+                "shift", "ctrl", "alt", "win", "super", "backspace", "delete",
+                "клавишу", "комбинацию",
+            )
+            if target_raw and not any(target_raw == k or target_raw.startswith(k + " ") for k in _kb_keys):
+                emit({"event": "msg", "sender": name, "text": f"Ищу на экране «{target_raw}»…", "meta": "умный клик"})
+                if self.voice_enabled and not self.dnd_mode:
+                    self._say("Сейчас посмотрю и нажму!", interrupt=True)
+
+                def _run_vclick():
+                    from adapters.computer_use import vision_click_element
+                    ok, res_msg = vision_click_element(
+                        target_raw,
+                        self.config,
+                        memory=self.memory,
+                        button="right" if is_right else "left",
+                        double=is_double,
+                    )
+                    emit({"event": "msg", "sender": name, "text": res_msg, "meta": "умный клик"})
+                    if self.voice_enabled and not self.dnd_mode:
+                        self._say(res_msg, interrupt=False)
+
+                threading.Thread(target=_run_vclick, daemon=True).start()
+                return
+
         m_cu = __import__("re").match(r"^(?:сделай\s+на\s+экране|управляй\s+мышкой|покликай|выполни\s+на\s+экране)\s+(.+)$", cmd_lower.strip(" .!?"))
         if m_cu:
             goal = user_text.strip()

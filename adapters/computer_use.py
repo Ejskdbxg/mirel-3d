@@ -35,7 +35,24 @@ def _log_cu(msg):
 
 def get_screen_dimensions():
     """Возвращает (width, height) активного монитора."""
-    if not IS_WINDOWS and shutil.which("niri"):
+    if IS_WINDOWS:
+        try:
+            import pyautogui
+            w, h = pyautogui.size()
+            if int(w) > 0 and int(h) > 0:
+                return int(w), int(h)
+        except Exception:
+            pass
+        try:
+            import ctypes
+            user32 = ctypes.windll.user32
+            w, h = int(user32.GetSystemMetrics(0)), int(user32.GetSystemMetrics(1))
+            if w > 0 and h > 0:
+                return w, h
+        except Exception:
+            pass
+        return 1920, 1080
+    if shutil.which("niri"):
         try:
             r = subprocess.run(["niri", "msg", "-j", "focused-output"], capture_output=True, text=True, timeout=1.5, check=False)
             if r.returncode == 0 and r.stdout.strip():
@@ -45,6 +62,15 @@ def get_screen_dimensions():
                 h = int(log.get("height") or 0)
                 if w > 0 and h > 0:
                     return w, h
+        except Exception:
+            pass
+    if shutil.which("xdotool"):
+        try:
+            r = subprocess.run(["xdotool", "getdisplaygeometry"], capture_output=True, text=True, timeout=1.5, check=False)
+            if r.returncode == 0 and r.stdout.strip():
+                parts = r.stdout.strip().split()
+                if len(parts) >= 2:
+                    return int(parts[0]), int(parts[1])
         except Exception:
             pass
     return 1920, 1080
@@ -239,3 +265,102 @@ def run_computer_use_task(goal, config, memory, stop_event=None, max_steps=6):
         time.sleep(0.9)
 
     return f"Сделала {max_steps} шагов по экрану ({'; '.join(history_steps[-2:])}). Проверь результат!"
+
+
+def vision_click_element(target_desc, config, memory=None, button="left", double=False):
+    """
+    Одношаговый умный клик по элементу интерфейса через Vision:
+    делает свежий скриншот -> находит координаты элемента -> кликает мышкой.
+    """
+    from adapters.screen import capture_screen_detailed, get_niri_session_context
+    from brain import ask_api_vision
+
+    desc = str(target_desc or "").strip()
+    if not desc:
+        return False, "Не указано, куда именно нажать на экране."
+
+    backend, err = _check_mouse_backend()
+    if not backend:
+        return False, err
+
+    sv_cfg = (config or {}).get("screen_vision", {})
+    blocklist = sv_cfg.get("privacy_blocklist", [])
+    session_ctx = get_niri_session_context(privacy_blocklist=blocklist)
+    if session_ctx.get("privacy_blocked"):
+        return False, "Открыто приватное окно из блок-листа — не смотрю и не кликаю по экрану."
+
+    sw, sh = get_screen_dimensions()
+    tmp = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
+    shot_path = Path(tmp.name)
+    tmp.close()
+
+    try:
+        cap = capture_screen_detailed(
+            shot_path,
+            monitor="focused" if session_ctx.get("focused_output") else "all",
+            scale=1.0,
+            jpeg_quality=85,
+            focused_output=session_ctx.get("focused_output", ""),
+        )
+        if not cap.get("ok"):
+            return False, f"Не удалось сделать скриншот: {cap.get('error')}"
+
+        iw, ih = sw, sh
+        try:
+            from PIL import Image
+            with Image.open(shot_path) as im:
+                iw, ih = im.size
+        except Exception:
+            pass
+
+        prompt = (
+            f"Найди на скриншоте элемент интерфейса: «{desc}».\n"
+            f"Размер этого изображения: {iw}x{ih} пикселей (x от 0 до {iw}, y от 0 до {ih}).\n"
+            "Верни ТОЛЬКО ОДИН валидный JSON-объект без лишнего текста:\n"
+            '{"found": true, "x": 123, "y": 456, "label": "короткое название элемента"}\n'
+            'Если элемента нет на экране, верни: {"found": false, "x": 0, "y": 0, "label": ""}'
+        )
+        raw_ans, src = ask_api_vision(
+            prompt,
+            shot_path,
+            config,
+            memory=memory,
+            session_ctx=session_ctx,
+            capture_info=cap,
+        )
+    finally:
+        shot_path.unlink(missing_ok=True)
+
+    if src in ("none", "local · окна"):
+        return False, f"Для поиска элемента на экране нужна рабочая Vision-модель ({raw_ans})."
+
+    m = re.search(r"\{.*\}", str(raw_ans or ""), re.S)
+    if not m:
+        _log_cu(f"vision_click unparsed target={desc!r} reply={str(raw_ans)[:140]!r}")
+        return False, f"Не смогла разобрать координаты элемента «{desc}»."
+
+    try:
+        data = json.loads(m.group(0))
+    except json.JSONDecodeError:
+        return False, f"Некорректный ответ Vision для «{desc}»."
+
+    if not data.get("found"):
+        _log_cu(f"vision_click not_found target={desc!r} src={src}")
+        return False, f"Не нашла на экране «{desc}»."
+
+    try:
+        ix = float(data.get("x", 0))
+        iy = float(data.get("y", 0))
+    except (TypeError, ValueError):
+        return False, f"Vision вернула странные координаты для «{desc}»."
+
+    sx = max(0, min(sw - 1, int(round(ix * sw / max(1, iw)))))
+    sy = max(0, min(sh - 1, int(round(iy * sh / max(1, ih)))))
+    label = str(data.get("label") or desc).strip()
+
+    ok, click_msg = click_mouse(sx, sy, button=button, double=double)
+    _log_cu(f"vision_click target={desc!r} img=({ix},{iy})/{iw}x{ih} screen=({sx},{sy})/{sw}x{sh} ok={ok} src={src}")
+    if not ok:
+        return False, f"Нашла «{label}» ({sx}, {sy}), но не смогла кликнуть: {click_msg}"
+    action_word = "Дважды нажала" if double else ("Нажала ПКМ" if str(button).lower() == "right" else "Нажала")
+    return True, f"{action_word} на «{label}» ({sx}, {sy})."

@@ -1841,8 +1841,17 @@ def execute_ai_action(action, memory, user_text=""):
         ok, msg = move_mouse(value.get("x", 0), value.get("y", 0))
         return msg if ok else f"Не получилось подвинуть мышь: {msg}"
     elif act_type == "mouse_click":
-        from adapters.computer_use import click_mouse
-        if isinstance(value, dict):
+        from adapters.computer_use import click_mouse, vision_click_element
+        if isinstance(value, dict) and value.get("target") and (value.get("x") is None or value.get("y") is None):
+            from brain import load_config
+            ok, msg = vision_click_element(
+                str(value.get("target")),
+                load_config(),
+                memory=memory,
+                button=value.get("button", "left"),
+                double=bool(value.get("double", False)),
+            )
+        elif isinstance(value, dict):
             ok, msg = click_mouse(value.get("x"), value.get("y"), button=value.get("button", "left"), double=bool(value.get("double", False)))
         else:
             ok, msg = click_mouse()
@@ -2384,7 +2393,7 @@ def handle_local_command(text, memory, config, input_source="text"):
         from system_control import check_system_updates
         return check_system_updates()["text"], False
 
-    if any(p in cmd for p in ("обнови систему", "обнови пакеты", "обнови линукс")):
+    if any(p in cmd for p in ("обнови систему", "обнови пакеты", "обнови линукс", "обнови программы", "обнови софт")):
         from system_control import upgrade_system_packages
         return upgrade_system_packages(), False
 
