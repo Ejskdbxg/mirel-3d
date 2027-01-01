@@ -1293,6 +1293,22 @@ class MirelWorker:
                 self._say(msg, interrupt=False)
             return
 
+        if any(p in cmd_lower for p in ("хватит танцевать", "стоп танец", "останови танец", "перестань танцевать")):
+            emit({"event": "body_pose", "pose": "stand"})
+            msg = "Окей, закончила танцевать!"
+            emit({"event": "msg", "sender": name, "text": msg, "meta": "поза"})
+            if self.voice_enabled and not self.dnd_mode:
+                self._say("Окей, отдыхаю!", interrupt=False)
+            return
+
+        if any(p in cmd_lower for p in ("станцуй", "потанцуй", "включи танец")) or cmd_lower.strip(" .!?") == "танец":
+            emit({"event": "body_pose", "pose": "dance"})
+            msg = "Погнали танцевать! Скажи «стоп танец», когда хватит."
+            emit({"event": "msg", "sender": name, "text": msg, "meta": "поза"})
+            if self.voice_enabled and not self.dnd_mode:
+                self._say("Погнали!", interrupt=False, mood="happy")
+            return
+
         if any(p in cmd_lower for p in ("сядь на окно", "сядь на край", "присядь", "посиди")) or cmd_lower.strip(" .!?") == "сядь":
             emit({"event": "body_pose", "pose": "sit"})
             msg = "Присела поудобнее! Если нужно, скажи «встань»."

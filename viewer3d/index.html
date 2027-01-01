@@ -175,7 +175,7 @@
       background: radial-gradient(ellipse at center top, rgba(30, 27, 75, 0.9) 0%, rgba(15, 23, 42, 0.0) 72%);
     }
 
-    #header-gear, #header-mini, #header-sit {
+    #header-gear, #header-mini, #header-sit, #header-dance {
       background: rgba(32, 32, 43, 0.9);
       border: 1px solid rgba(255, 255, 255, 0.10);
       border-radius: 8px;
@@ -184,7 +184,7 @@
       color: #d4d4d8;
       cursor: pointer;
     }
-    #header-gear:hover, #header-mini:hover, #header-sit:hover { color: #fafafa; border-color: rgba(255,255,255,0.28); }
+    #header-gear:hover, #header-mini:hover, #header-sit:hover, #header-dance:hover { color: #fafafa; border-color: rgba(255,255,255,0.28); }
     body.mini-mode #header { opacity: 0.12; transition: opacity 0.25s ease; }
     body.mini-mode #header:hover { opacity: 0.96; }
     body.mini-mode #bottom-panel, body.mini-mode #custom-panel { display: none !important; }
@@ -699,6 +699,7 @@
     <div id="title">✦ Мирель</div>
     <div class="pill" id="mode-pill">Local</div>
     <div class="pill" id="status-pill">Готова</div>
+    <button id="header-dance" title="Танец">💃</button>
     <button id="header-sit" title="Сесть / Встать">🪑</button>
     <button id="header-mini" title="Мини-режим">▫</button>
     <button id="header-gear" title="Кастомизация">⚙</button>
@@ -1038,7 +1039,15 @@
     const lightSlider = document.getElementById("light-slider");
     const wakeToggle = document.getElementById("wake-toggle");
     const walkEnabled = false;
-    let bodyPoseMode = "stand"; // "stand" | "sit"
+    let bodyPoseMode = "stand"; // "stand" | "sit" | "dance"
+    const danceBtn = document.getElementById("header-dance");
+    if (danceBtn) {
+      danceBtn.addEventListener("click", () => {
+        bodyPoseMode = (bodyPoseMode === "dance") ? "stand" : "dance";
+        danceBtn.style.opacity = bodyPoseMode === "dance" ? "1" : "0.75";
+        if (sitBtn) sitBtn.style.opacity = "0.75";
+      });
+    }
     let walkPosX = 0;
     let walkDir = 1;
     let walkPhase = 0;
@@ -2096,9 +2105,12 @@
               badge.title = `Нажми или ${ev.hotkey || "Ctrl+Shift+M"} чтобы переключить`;
             }
           } else if (ev.event === "body_pose") {
-            bodyPoseMode = (String(ev.pose || "").toLowerCase() === "sit") ? "sit" : "stand";
-            const sitBtn = document.getElementById("header-sit");
-            if (sitBtn) sitBtn.style.opacity = bodyPoseMode === "sit" ? "1" : "0.75";
+            const reqPose = String(ev.pose || "").toLowerCase();
+            bodyPoseMode = (reqPose === "sit" || reqPose === "dance") ? reqPose : "stand";
+            const sitB = document.getElementById("header-sit");
+            const danceB = document.getElementById("header-dance");
+            if (sitB) sitB.style.opacity = bodyPoseMode === "sit" ? "1" : "0.75";
+            if (danceB) danceB.style.opacity = bodyPoseMode === "dance" ? "1" : "0.75";
           } else if (ev.event === "show_art") {
             const item = ev.item || {};
             const card = document.getElementById("art-card");
@@ -2917,7 +2929,7 @@
         walkPausedForWindow = Boolean(hasFear || isSpeechOrIntent || grooveActive || spawnEmergeActive || patActive || gamingSafe);
 
         const danceActive = Boolean(
-          danceMixer && danceAction && !hasFear && bodyPoseMode !== "sit" && (effectiveState === "music" || grooveActive)
+          danceMixer && danceAction && !hasFear && bodyPoseMode !== "sit" && (bodyPoseMode === "dance" || effectiveState === "music" || grooveActive)
         );
         if (danceActive) {
           if (!dancePlaying) {
