@@ -1427,6 +1427,36 @@
       mixamorigRightLeg: "rightLowerLeg",
       mixamorigRightFoot: "rightFoot",
       mixamorigRightToeBase: "rightToes",
+      mixamorigLeftHandThumb1: "leftThumbMetacarpal",
+      mixamorigLeftHandThumb2: "leftThumbProximal",
+      mixamorigLeftHandThumb3: "leftThumbDistal",
+      mixamorigLeftHandIndex1: "leftIndexProximal",
+      mixamorigLeftHandIndex2: "leftIndexIntermediate",
+      mixamorigLeftHandIndex3: "leftIndexDistal",
+      mixamorigLeftHandMiddle1: "leftMiddleProximal",
+      mixamorigLeftHandMiddle2: "leftMiddleIntermediate",
+      mixamorigLeftHandMiddle3: "leftMiddleDistal",
+      mixamorigLeftHandRing1: "leftRingProximal",
+      mixamorigLeftHandRing2: "leftRingIntermediate",
+      mixamorigLeftHandRing3: "leftRingDistal",
+      mixamorigLeftHandPinky1: "leftLittleProximal",
+      mixamorigLeftHandPinky2: "leftLittleIntermediate",
+      mixamorigLeftHandPinky3: "leftLittleDistal",
+      mixamorigRightHandThumb1: "rightThumbMetacarpal",
+      mixamorigRightHandThumb2: "rightThumbProximal",
+      mixamorigRightHandThumb3: "rightThumbDistal",
+      mixamorigRightHandIndex1: "rightIndexProximal",
+      mixamorigRightHandIndex2: "rightIndexIntermediate",
+      mixamorigRightHandIndex3: "rightIndexDistal",
+      mixamorigRightHandMiddle1: "rightMiddleProximal",
+      mixamorigRightHandMiddle2: "rightMiddleIntermediate",
+      mixamorigRightHandMiddle3: "rightMiddleDistal",
+      mixamorigRightHandRing1: "rightRingProximal",
+      mixamorigRightHandRing2: "rightRingIntermediate",
+      mixamorigRightHandRing3: "rightRingDistal",
+      mixamorigRightHandPinky1: "rightLittleProximal",
+      mixamorigRightHandPinky2: "rightLittleIntermediate",
+      mixamorigRightHandPinky3: "rightLittleDistal",
     };
 
     async function loadMixamoAnimation(url, vrm) {
@@ -1478,7 +1508,8 @@
             vals.map((v, i) => (isVrm0 && i % 2 === 0 ? -v : v))
           ));
         } else if (track instanceof THREE.VectorKeyframeTrack && propName === "position" && vrmBoneName === "hips") {
-          const vals = track.values.map((v, i) => (isVrm0 && i % 3 !== 1 ? -v : v) * hipsScale);
+          // Убираем уход в сторону (X/Z = 0), оставляем только вертикальный bounce по Y на месте
+          const vals = track.values.map((v, i) => (i % 3 === 1 ? v * hipsScale : 0));
           tracks.push(new THREE.VectorKeyframeTrack(`${vrmNodeName}.${propName}`, track.times, vals));
         }
       });
@@ -2910,6 +2941,7 @@
             dancePlaying = true;
           }
           danceMixer.update(dt);
+          applyFingerMotoricsLayer(t, dt, cachedBones, activeMoods, effectiveState);
           currentVrm.scene.visible = true;
           currentVrm.scene.scale.setScalar(1.0);
           currentVrm.scene.position.x = Number.isFinite(walkPosX) ? Math.max(-0.28, Math.min(0.28, walkPosX)) : 0;
