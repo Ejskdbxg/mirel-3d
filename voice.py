@@ -586,20 +586,64 @@ def _infer_text_mood(text, mood="idle"):
     return "idle"
 
 
+_INTERJECTION_PAUSE_RE = re.compile(
+    r"\b(ой|ого|вау|хм|ну|слушай|кстати|ага|блин|хах|хех|эх|оу|ладно)\b([,!]?)\s+",
+    re.IGNORECASE,
+)
+
+
+def _format_clause_breaks(clause):
+    """Добавляет естественные микропаузы дыхания после междометий, запятых и тире."""
+    s = clause.replace("&", " ").replace("<", " ").replace(">", " ")
+    s = _INTERJECTION_PAUSE_RE.sub(lambda m: f"{m.group(1)}{m.group(2)} <break time=\"110ms\"/> ", s)
+    s = re.sub(r"\s*(?:…|\.\.\.)\s*", ' <break time="220ms"/> ', s)
+    s = re.sub(r"\s+[—\-]\s+", ' <break time="140ms"/> ', s)
+    s = re.sub(r",\s+", ', <break time="85ms"/> ', s)
+    s = re.sub(r":\s+", ': <break time="120ms"/> ', s)
+    s = re.sub(r"(?:<break\s+time=\"[^\"]+\"\s*/>\s*){2,}", '<break time="120ms"/> ', s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
 def _build_silero_ssml(prep_text, mood="idle"):
-    """Оборачивает текст в безопасный SSML для Silero v4 с эмоциональной просодией и паузами."""
+    """Оборачивает текст в пофразовый SSML для Silero v4 с живой человеческой интонацией и паузами."""
     eff_mood = _infer_text_mood(prep_text, mood)
-    rate, pitch = _SILERO_MOOD_PROSODY.get(eff_mood, ("medium", "medium"))
-    # Экранируем возможные XML-символы и превращаем многоточие/тире в естественные микропаузы
-    safe = prep_text.replace("&", " ").replace("<", " ").replace(">", " ")
-    safe = re.sub(r"\s*(?:…|\.\.\.)\s*", ' <break time="220ms"/> ', safe)
-    safe = re.sub(r"\s+[—\-]\s+", ' <break time="140ms"/> ', safe)
-    safe = re.sub(r"\s+", " ", safe).strip()
-    if not safe:
+    base_rate, base_pitch = _SILERO_MOOD_PROSODY.get(eff_mood, ("medium", "medium"))
+    parts = [p.strip() for p in re.split(r"(?<=[.!?…])\s+", str(prep_text or "").strip()) if p.strip()]
+    if not parts:
         return None
-    if rate == "medium" and pitch == "medium" and "<break" not in safe:
+
+    ssml_chunks = []
+    for idx, part in enumerate(parts):
+        safe = _format_clause_breaks(part)
+        if not safe:
+            continue
+        p_rate, p_pitch = base_rate, base_pitch
+        if part.endswith(("?!", "!?")):
+            p_rate, p_pitch = "fast", "x-high"
+        elif part.endswith("?"):
+            p_rate = "medium" if base_rate == "slow" else base_rate
+            p_pitch = "high"
+        elif part.endswith("!"):
+            if eff_mood not in ("sad", "pout"):
+                p_rate = "fast"
+                p_pitch = "high"
+        elif part.endswith(("...", "…")):
+            p_rate, p_pitch = "slow", "low"
+        elif idx == 0 and len(parts) > 1 and eff_mood == "idle":
+            p_rate, p_pitch = "medium", "high"
+
+        if p_rate == "medium" and p_pitch == "medium":
+            ssml_chunks.append(safe)
+        else:
+            ssml_chunks.append(f'<prosody rate="{p_rate}" pitch="{p_pitch}">{safe}</prosody>')
+
+    if not ssml_chunks:
         return None
-    return f'<speak><prosody rate="{rate}" pitch="{pitch}">{safe}</prosody></speak>'
+    joined = ' <break time="230ms"/> '.join(ssml_chunks)
+    if "<prosody" not in joined and "<break" not in joined:
+        return None
+    return f"<speak>{joined}</speak>"
 
 
 def _save_silero_wav(text, out_path, speaker=SILERO_SPEAKER, mood="idle"):
